@@ -235,6 +235,12 @@ function wake(){
 for(const e of ['pointerup','touchend','keydown'])addEventListener(e,wake,{capture:true,passive:true});
 
 /* ---------- the machine ---------- */
+function e7fix(d){                                        // M Network carts in the 8K and 12K E7 layout: placed at the top of a 16K image so the core maps them
+  if(d.length!==8192&&d.length!==12288)return d;let e7=0,other=0;
+  for(let i=0;i<d.length-2;i++){const o=d[i];if(o!==0xad&&o!==0x2c&&o!==0x8d)continue;const a=(d[i+1]|d[i+2]<<8)&0x1fff;
+    if(a>=0x1fe0&&a<=0x1fe7)e7++;else if(a>=0x1fec&&a<=0x1ffb)other++}   // Parker Brothers (E0) and F8/FA carts touch these; E7 never does
+  if(e7<2||other)return d;const o=new Uint8Array(16384).fill(0xff);o.set(d,16384-d.length);return o;
+}
 const factory=new VCS.CartridgeFactory();
 let board=null,cv=null,cur=NONE,hz=0,running=false,dead=false,img,shown,prev,surfs,si=0,fresh=null,loadNo=0;
 function linesPerFrame(cart){                       // PAL cartridges draw about 312 lines, NTSC about 262
@@ -268,8 +274,8 @@ async function insert(rom){
   if(rom.sys==='cv'){try{insertColeco(rom);started(rom,'Press a fire button to skip the title');return true}catch(e){say('That file did not load as a ColecoVision cartridge.');return false}}
   try{
     let tv=rom.tv||'auto';
-    if(tv==='auto'){try{tv=linesPerFrame(await factory.createCartridge(rom.data))>285?'pal':'ntsc'}catch{tv='ntsc'}}
-    const cart=await factory.createCartridge(rom.data);if(no!==loadNo)return;
+    if(tv==='auto'){try{tv=linesPerFrame(await factory.createCartridge(e7fix(rom.data)))>285?'pal':'ntsc'}catch{tv='ntsc'}}
+    const cart=await factory.createCartridge(e7fix(rom.data));if(no!==loadNo)return;
     const b=new VCS.Board(VCS.Config.create({tvMode:tv==='pal'?1:0,pcmAudio:true,emulatePaddles:rom.ctl==='paddle'}),cart),v=b.getVideoOutput(),H=v.getHeight();
     board=b;cv=null;hz=tv==='pal'?312*228*50:262*228*60;
     screenSize(160,H);
