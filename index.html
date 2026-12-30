@@ -96,7 +96,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #keys button{min-height:0;border-radius:9px;background:linear-gradient(#e6e0d6,#b7afa3);color:#1b140e;font:400 22px/1 Righteous,Rubik,sans-serif;box-shadow:0 4px 0 #5f584f;touch-action:none;padding:0}
 #keys button.on{transform:translateY(3px);box-shadow:0 1px 0 #5f584f;background:#ffb27a}
 [data-sys=cv] #color,[data-sys=cv] #dl,[data-sys=cv] #dr,[data-sys=cv] #select,[data-sys=a26] #keysBtn,[data-sys=a26] #fire2{display:none}
-#fires>#fire3,#fires>#fire4{display:none}[data-sys=cv][data-sac=on] #fires>#fire3,[data-sys=cv][data-sac=on] #fires>#fire4{display:grid}
+#fires>#fire3,#fires>#fire4{display:none}[data-dual='2'] #fires>#fire2,[data-dual='4'] #fires>button{display:grid!important}[data-dual] #fires .cap{font-size:clamp(14px,min(13cqw,17cqh),26px)}[data-dual='4'] #fires .cap{width:min(78cqw,86cqh,150px)}[data-dual] #fire3 .cap,[data-dual] #fire4 .cap{background:radial-gradient(circle at 40% 30%,var(--hi),var(--mid) 46%,var(--lo))}[data-sys=cv][data-sac=on] #fires>#fire3,[data-sys=cv][data-sac=on] #fires>#fire4{display:grid}
 #fire3 .cap{background:radial-gradient(circle at 40% 30%,#c9a3e8,#7d4bb0 46%,#4b2873)}#fire4 .cap{background:radial-gradient(circle at 40% 30%,#7fb4ff,#1f4fd1 46%,#132c7a)}[data-sac=on] #fire .cap{background:radial-gradient(circle at 40% 30%,#f6e07a,#c9a019 46%,#7d6208)}[data-sac=on] #fire2 .cap{background:radial-gradient(circle at 40% 30%,#ffbf7a,#e06b12 46%,#8a3d05)}
 [data-sac=on] #fires .cap{width:min(78cqw,86cqh,150px)}
 [data-sys=cv] #sw{grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
@@ -277,11 +277,16 @@ function insertColeco(rom){                         // same contract as the Atar
   board=null;cv=m;hz=m.clockHz;screenSize(W,H);
 }
 function screenSize(W,H){pic.width=W;pic.height=H;img=g.createImageData(W,H);shown=new Uint32Array(img.data.buffer);prev=null;fresh=null}
-const SAC=/front ?line|super action|rocky|^spy ?hunter|^star ?trek/i;   // games made for the Super Action controller
+const SAC=/front ?line|super action|rocky|^spy ?hunter|^star ?trek/i;
+const DUAL=[   // Atari games that need both joysticks: which one the on-screen stick drives, and what each fire-column button presses
+  {re:/^raiders/i,stick:1,b:{fire:['Use',1,'f'],fire2:['Item ◀',0,'l'],fire3:['Item ▶',0,'r'],fire4:['Drop',0,'f']}},
+  {re:/^spy ?hunter/i,stick:0,b:{fire:['Guns',0,'f'],fire2:['Oil · Smoke',1,'f']}}];
+const dualFor=r=>!!r&&(r.sys||'a26')==='a26'&&r.ctl!=='paddle'&&DUAL.find(d=>d.re.test(r.name||''))||null;   // games made for the Super Action controller
 const sac=r=>!!r&&r.sys==='cv'&&(r.ctl==='super'||(r.ctl!=='plain'&&SAC.test(r.name||'')));
 function started(rom,hint){
-  cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';con.dataset.sac=sac(rom)?'on':'';padOpen=false;
-  $('fire').firstChild.textContent=sac(rom)?'Yellow':rom.sys==='cv'?'Fire L':'Fire';$('fire2').firstChild.textContent=sac(rom)?'Orange':'Fire R';
+  cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';con.dataset.sac=sac(rom)?'on':'';const du=dualFor(rom);con.dataset.dual=du?Object.keys(du.b).length:'';padOpen=false;
+  $('fire').firstChild.textContent=sac(rom)?'Yellow':rom.sys==='cv'?'Fire L':'Fire';$('fire2').firstChild.textContent=sac(rom)?'Orange':'Fire R';$('fire3').firstChild.textContent='Purple';$('fire4').firstChild.textContent='Blue';
+  if(du)for(const [id,[label]] of Object.entries(du.b))$(id).firstChild.textContent=label;
   $('msg').classList.remove('on');S.last=rom.id;keep();$('title').textContent=rom.name;$('stick').className=rom.ctl==='paddle'?'paddle':'';
   pot=.5;turn();layout();setRun(true);push();if(hint)say(hint);
 }
@@ -341,7 +346,11 @@ function push(){
   let keys=0;for(const b of $('keys').children){const p=on('k'+b.textContent);b.classList.toggle('on',p);if(p)keys|=CV.keyBit(b.textContent)}
   if(on('fire3'))keys|=1<<12;if(on('fire4'))keys|=1<<13;   // Super Action purple and blue buttons ride on the keypad lines
   if(cv){const D=CV.Dir;cv.controllers.inputs[0].set('page',{dirs:(on('up')?D.Up:0)|(on('right')?D.Right:0)|(on('down')?D.Down:0)|(on('left')?D.Left:0),leftFire:on('fire'),rightFire:on('fire2'),keys});return}
-  if(!board)return;const j=board.getJoystick0(),pd=cur.ctl==='paddle';
+  if(!board)return;const du=dualFor(cur);
+  if(du){const st=[{u:0,d:0,l:0,r:0,f:0},{u:0,d:0,l:0,r:0,f:0}],m=st[du.stick];m.u=on('up');m.d=on('down');m.l=on('left');m.r=on('right');
+    for(const [id,[,jn,part]] of Object.entries(du.b))if(on(id))st[jn][part]=1;
+    [board.getJoystick0(),board.getJoystick1()].forEach((j,i)=>{const x=st[i];j.getUp().toggle(!!x.u);j.getDown().toggle(!!x.d);j.getLeft().toggle(!!x.l);j.getRight().toggle(!!x.r);j.getFire().toggle(!!x.f)});return}
+  const j=board.getJoystick0(),pd=cur.ctl==='paddle';
   j.getUp().toggle(!pd&&on('up'));j.getDown().toggle(!pd&&on('down'));j.getLeft().toggle(!pd&&on('left'));
   j.getRight().toggle(pd?on('fire'):on('right'));          // a paddle's button is wired to the stick's right contact
   j.getFire().toggle(!pd&&on('fire'));
@@ -390,7 +399,8 @@ setInterval(()=>{                                          // Bluetooth controll
   let p;try{p=[...navigator.getGamepads()].find(Boolean)}catch{return}
   if(!p){if(Object.values(held.pad).some(Boolean)){held.pad={};push()}return}
   const b=i=>p.buttons[i]&&p.buttons[i].pressed,[x=0,y=0]=p.axes;
-  const n={up:b(12)||y<-.4,down:b(13)||y>.4,left:b(14)||x<-.4,right:b(15)||x>.4,fire:cv?b(0):b(0)||b(1)||b(2)||b(3)};
+  const n={up:b(12)||y<-.4,down:b(13)||y>.4,left:b(14)||x<-.4,right:b(15)||x>.4,fire:cv||dualFor(cur)?b(0):b(0)||b(1)||b(2)||b(3)};
+  if(!cv&&dualFor(cur))Object.assign(n,{fire2:b(1)||b(4),fire3:b(2)||b(5),fire4:b(3)});
   if(cv)Object.assign(n,sac(cur)?{fire2:b(1),fire3:b(2),fire4:b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)}:{fire2:b(1),'k*':b(2),'k#':b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)});
   if(cur.ctl==='paddle'&&Math.abs(x)>.12){pot+=x*.02;turn()}
   if([...new Set([...Object.keys(n),...Object.keys(held.pad)])].some(k=>!!n[k]!==!!held.pad[k])){held.pad=n;push()}
@@ -466,10 +476,17 @@ Note — the game was made for Coleco's roller controller, which this app doesn'
 Fire — drop what you're carrying
 Left difficulty — B makes dragons pause before they bite; A doesn't
 Right difficulty — A makes dragons run from the sword`],
-['a26',/^raiders/i,`Note — this game needs two joysticks: the right one moves Indy and uses items, the left one picks and drops items. This app has one joystick, which works as the left one, so you can't walk Indy around yet.`],
-['a26',/^spy ?hunter/i,`Fire — machine gun and missiles
+['a26',/^raiders/i,`Use — start the game (wait a few seconds on the title first), then use the item under the cursor
+Stick — walk Indy; walk over things to pick them up
+Item ◀ and Item ▶ — move the cursor along your inventory strip
+Drop — drop the selected item
+Controller — A uses, B and X move the cursor (or the shoulder buttons), Y drops
+Note — on the real console these were two joysticks; the app plays both for you`],
+['a26',/^spy ?hunter/i,`Guns — machine gun, and missiles once you have them
+Oil · Smoke — oil slick or smoke screen, once you pick them up
 Stick — steer; down slows you
-Note — the smoke screen and oil slick used a second joystick's button, which this app doesn't have`],
+Tip — drive into the back of the weapons van to get new weapons
+Controller — A fires guns, B drops oil or smoke`],
 ['a26',/^video ?pinball/i,`Stick down, then Fire — pull the plunger and launch the ball
 Stick left and right — flippers
 Hold Fire and push the stick — nudge the table (too much and it tilts)`],
@@ -477,7 +494,6 @@ Hold Fire and push the stick — nudge the table (too much and it tilts)`],
 Stick left — clutch; let go to shift up a gear (four gears, no downshift)
 Reset or stick right — start a race
 Select — game 1 is straight ahead; game 2 lets you steer with up and down`],
-['a26',/^star ?raiders/i,`Note — this game needs Atari's keypad controller in the second port, which this app doesn't have. You can fly and fire with the joystick, but the views, map and hyperspace are on that keypad.`],
 ];
 function helpFor(r){
   if(!r||r.id==='none')return 'Load a game first, then press ? again.';
@@ -618,7 +634,7 @@ async function pull(c,r,v){                         // a big cartridge's pieces,
 }
 let restored=false;function restore(){if(restored)return;const r=shelf.get(S.want);if(r&&r.data&&cur.id==='none'){restored=true;insert(r)}}
 function idle(){                                     // an empty slot: nothing runs until a game is chosen
-  loadNo++;board=cv=null;cur=NONE;dead=false;con.dataset.sys='a26';con.dataset.sac='';$('title').textContent=NONE.name;
+  loadNo++;board=cv=null;cur=NONE;dead=false;con.dataset.sys='a26';con.dataset.sac='';con.dataset.dual='';$('title').textContent=NONE.name;
   screenSize(160,212);shown.fill(0xff000000);g.putImageData(img,0,0);layout();say(shelf.size?'Tap Choose a game to pick one':'Tap Choose a game, then Add game files',0);
 }
 /* ---------- backup and restore: one file holds every game, your BIOS and your settings ---------- */
