@@ -1,5 +1,5 @@
 // Duo 2600 offline cache: the page and its emulator files load from here once installed.
-const CACHE='duo2600-v1',FILES=['./','index.html','vcs-core.js','coleco-core.js','coleco-bios.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const CACHE='duo2600-v2',FILES=['./','index.html','vcs-core.js','coleco-core.js','coleco-bios.js','pdf.min.js','pdf.worker.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

@@ -17,12 +17,15 @@ Open the address in Safari, tap **Share**, then **Add to Home Screen**. It then 
 
 Games, your ColecoVision BIOS and your settings are stored in the browser on each device. Use **Setup > Back up** to save them all to one file (iCloud Drive is a good place), and **Setup > Restore** to load that file on another device or after Safari clears its storage.
 
+Manuals: **Setup > Game manuals** takes PDFs of manuals and matches them to your games by file name. They stay on that device and are not part of the backup file, so keep the originals.
+
 Only add homebrew that its author gives away, or copies of cartridges you own. No games are included.
 
 ## Credits
 
 - Atari 2600 core: 6502.ts by Christian Speckner, MIT license
 - ColecoVision core: by Monte Ohrt, MIT license
+- Manual viewer: PDF.js by Mozilla, Apache License 2.0
 - Free ColecoVision startup ROM: ColecoJam BIOS, MIT license
 
 Each core file keeps its license text at the top. This project isn't connected with Atari or Coleco.

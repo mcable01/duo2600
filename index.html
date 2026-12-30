@@ -129,6 +129,17 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 #hcard{display:grid;gap:10px}#hcard p{color:var(--ink);font-size:17px;line-height:1.35}#hcard b{color:#ffd27a;font-weight:600}#hgame{font-weight:600}
 #hedit{width:100%;box-sizing:border-box;min-height:220px;padding:12px;border:0;border-radius:10px;background:#0f0b08;color:var(--ink);font:16px/1.4 Rubik,sans-serif;-webkit-user-select:text;user-select:text}
 #hman{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--btn);color:#fff;font-weight:600;text-decoration:none}#hman[hidden]{display:none}#hbtns button{min-height:44px}.hfoot{font-size:13px!important}
+#mpickRow select{min-height:44px;max-width:100%;padding:0 12px;border:0;border-radius:10px;background:#0f0b08;color:var(--ink);font:500 16px Rubik,sans-serif}#mpickRow[hidden]{display:none}
+.pick{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:#4a392d;font-weight:600;cursor:pointer;position:relative}.pick:focus-within{outline:3px solid #ffd27a}.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px}
+#manual{width:calc(100% - 12px);max-width:1500px;height:calc(100% - 12px);max-height:none}
+#manual>div{height:100%;box-sizing:border-box;padding:12px;gap:10px;display:flex;flex-direction:column}
+#manual h2{font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#manual header span{display:flex;gap:8px;flex:none}#manual header button:disabled{opacity:.4}
+#mparts{align-self:start;max-width:100%;overflow-x:auto}#mparts[hidden]{display:none}#mstat:empty{display:none}
+#mscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;border-radius:10px;background:#0f0b08}
+#mpages{display:grid;gap:10px}#mpages.two{grid-template-columns:1fr 1fr}
+.pg{background:#e9e4da;overflow:hidden}.pg canvas{display:block;width:100%;height:100%}
 #shelf{display:grid;gap:18px}
 #shelf h3{margin:0 0 10px;font:400 20px/1.1 Righteous,Rubik,sans-serif;color:var(--dim)}
 #shelf ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0;padding:0;list-style:none}
@@ -162,7 +173,14 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <div id="hcard"></div>
 <textarea id="hedit" rows="12" hidden aria-label="Your notes for this game"></textarea>
 <div class="row" id="hbtns"><a id="hman" target="_blank" rel="noopener">Full manual</a><span><button id="hreset" hidden>Use original</button> <button id="hedBtn">Edit</button><button id="hsave" hidden>Save</button></span></div>
+<div class="row" id="mpickRow" hidden><label for="mpick">Manual for this game</label><select id="mpick"></select></div>
 <p class="hfoot">Each line is "control — what it does". Edit keeps your own version for this game; Use original brings the built-in card back.</p>
+</div></dialog>
+<dialog id="manual" aria-labelledby="mtitle"><div>
+<header><h2 id="mtitle">Manual</h2><span><button id="mout" aria-label="Smaller">−</button><button id="min" aria-label="Larger">+</button><button data-close>Done</button></span></header>
+<div class="seg" id="mparts" hidden></div>
+<p id="mstat" role="status"></p>
+<div id="mscroll" tabindex="0"><div id="mpages"></div></div>
 </div></dialog>
 <dialog id="set" aria-labelledby="h2"><div>
 <header><h2 id="h2">Setup</h2><button data-close>Done</button></header>
@@ -177,7 +195,9 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <div class="row" id="backupRow"><span>Your games and settings</span><div class="seg"><button id="backup">Back up</button><label id="restoreBtn" class="restore">Restore<input id="restoreFile" type="file" accept=".json,application/json"></label></div></div>
 <p id="bnote" role="status"></p>
 <button id="power">Restart this cartridge</button>
-<p>Keyboard: arrow keys, Space to fire, Enter for Reset, Tab for Select. On ColecoVision, X is the right fire button and the number keys, minus and equals are the keypad. Emulator cores: 6502.ts by Christian Speckner and ColecoVision by Monte Ohrt. Startup ROM: ColecoJam BIOS. All are MIT licensed. This page isn't connected with Atari or Coleco. Your games are kept only on this device: use Back up to save them to a file, and Restore to load that file here or on another device.</p>
+<div class="row"><span>Game manuals (PDF)</span><div class="mbtns"><label class="pick">Add ColecoVision<input id="mcv" type="file" multiple accept=".pdf,application/pdf"></label><label class="pick">Add Atari<input id="ma26" type="file" multiple accept=".pdf,application/pdf"></label><button id="mclear" hidden>Remove all</button></div></div>
+<p id="mnote" role="status"></p>
+<p>Keyboard: arrow keys, Space to fire, Enter for Reset, Tab for Select. On ColecoVision, X is the right fire button and the number keys, minus and equals are the keypad. Emulator cores: 6502.ts by Christian Speckner and ColecoVision by Monte Ohrt. Manual viewer: PDF.js by Mozilla (Apache 2.0). Startup ROM: ColecoJam BIOS. The emulator cores and startup ROM are MIT licensed. This page isn't connected with Atari or Coleco. Your games are kept only on this device: use Back up to save them to a file, and Restore to load that file here or on another device.</p>
 </div></dialog>
 <script src="vcs-core.js"></script>
 <script src="coleco-core.js"></script>
@@ -418,7 +438,7 @@ const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'aut
   seg('bios',()=>S.bios,v=>{S.bios=v;keep();if(cv)insert(cur)})];
 function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
 $('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
-$('opts').onclick=()=>{draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+$('opts').onclick=()=>{manNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
 const HELP=[   // [system, name pattern, card]; each line is "Control — what it does". Written from the original manuals, using this app's button names.
 ['cv',/^front ?line/i,`Yellow — fire
 Orange — turn your gun clockwise (tap to turn one step)
@@ -433,11 +453,15 @@ Blue — missiles
 Stick — steer your car
 * — pause
 Tip — drive into the back of the weapons van to pick up new weapons`],
-['cv',/^star ?trek/i,`First option screen — press 1 for the standard controller, or 2 if Super Action is on in Setup (it is by default for this game)
-Stick — turn the Enterprise (right turns clockwise)
-Fire R — phasers (standard controller)
-Photon torpedoes and warp — these have their own buttons; check the full manual for the layout
-Tip — fly into a starbase to refill shields, torpedoes and warp`],
+['cv',/^star ?trek/i,`First option screen — press 2, because Super Action is on for this game; then 1 or 2 captains, then skill 1 to 4
+Yellow — phasers
+Orange — thrust forward on impulse power
+Purple — warp
+Blue — photon torpedo
+Stick — turn the Enterprise (right is clockwise)
+* — pause
+Tips — only phasers hurt NOMAD; touch a starbase to refill shields, torpedoes and warp
+Standard controller instead — choose Standard in Setup and press 1 on the first screen: Fire L torpedo, Fire R phasers, stick up thrust, stick down warp`],
 ['cv',/^war ?games/i,`Stick — move the cross hairs
 1 to 6 — show defense sector maps A to F
 8 — the whole U.S. map
@@ -520,7 +544,7 @@ function drawHelp(){
     if(i>0){const b=document.createElement('b');b.textContent=line.slice(0,i);row.append(b,' '+line.slice(i+3))}else row.textContent=line;c.append(row)}
   const q='"'+(r.name||'').replace(/^(The )?/,'').replace(/,? The$/,'')+'" '+(r.sys==='cv'?'ColecoVision':'Atari 2600')+' instruction manual';
   $('hman').href='https://www.google.com/search?q='+encodeURIComponent(q);$('hman').hidden=r.id==='none';
-  $('hedBtn').hidden=r.id==='none';$('hreset').hidden=!(typeof r.help==='string'&&r.help.trim());
+  drawManRow();$('hedBtn').hidden=r.id==='none';$('hreset').hidden=!(typeof r.help==='string'&&r.help.trim());
   $('hedit').hidden=true;$('hsave').hidden=true;c.hidden=false;
 }
 $('helpBtn').onclick=()=>{drawHelp();$('help').showModal()};
@@ -586,6 +610,90 @@ function drawShelf(){
 }
 let shelfFilt='all';const drawFilt=seg('shelfSys',()=>shelfFilt,v=>{shelfFilt=v;drawShelf()});
 $('find').addEventListener('input',drawShelf);
+/* ---------- manuals: PDFs you add yourself, kept only on this device ---------- */
+const mdb=new Promise(r=>{try{const q=indexedDB.open('duo2600_manuals',1);q.onupgradeneeded=()=>q.result.createObjectStore('pdf',{keyPath:'id'}).createIndex('sys','sys');q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null)}catch{r(null)}});
+async function mdo(mode,f){const d=await mdb;if(!d)throw Error('no storage');return new Promise((ok,no)=>{const t=d.transaction('pdf',mode);const q=f(t.objectStore('pdf'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error||Error('storage'))})}
+const mans=new Map();                                  // id -> {id,sys,key,base,title,part,text,size}, without the PDF itself
+const flat=x=>x.toLowerCase().replace(/&/g,'and').replace(/\bjunior\b/g,'jr').replace(/\bthe\b/g,'').replace(/[^a-z0-9]/g,'');
+const baseOf=t=>flat(t.split(/\s+-\s+/)[0].replace(/\s(starring|featuring)\s.*$/i,'').replace(/\s007$/,''));
+function manInfo(file,sys){                            // "Dam Busters, The (USA, Europe) Supplement_text.pdf"
+  let n=file.split('/').pop().replace(/\.pdf$/i,'');const text=/_text$/i.test(n);n=n.replace(/_text$/i,'').replace(/_/g,' ');
+  const i=n.search(/\s*[([]/),title=(i>0?n.slice(0,i):n).trim(),part=i>0?n.slice(i).replace(/\([^)]*\)|\[[^\]]*\]/g,'').trim():'';
+  const key=flat(title)||flat(n);return {id:sys+'|'+key+'|'+flat(part),sys,key,base:baseOf(title),title,part,text}
+}
+const MANFIX=[[/^smurf.*(rescue|gargamel)/i,'smurfrescue'],[/^squish/i,'squishemsam'],[/tapper/i,'tapper']];   // games whose manual goes by another name
+function manKey(r){                                    // which manual belongs to this game: your own pick first, then the name
+  if(!r||r.id==='none')return '';const pick=(S.man||{})[r.id];const sys=r.sys||'a26',ks=new Map();for(const m of mans.values())if(m.sys===sys)ks.set(m.key,m.base);
+  if(pick==='-')return '';if(pick&&ks.has(pick))return pick;return manAuto(r,ks)
+}
+function manAuto(r,ks){
+  const n=r.name||'',k=flat(n);if(ks.has(k))return k;
+  for(const [re,to] of MANFIX)if(re.test(n)&&ks.has(to))return to;
+  const b=baseOf(n),hit=[...ks].filter(([key,base])=>key===b||base===b);return hit.length===1?hit[0][0]:''
+}
+const partsOf=(sys,key)=>[...mans.values()].filter(m=>m.sys===sys&&m.key===key).sort((a,b)=>a.part.localeCompare(b.part));
+const mansReady=(async()=>{try{const d=await mdb;if(!d)return;await new Promise(r=>{const c=d.transaction('pdf').objectStore('pdf').openCursor();c.onsuccess=()=>{const k=c.result;if(!k)return r();const {data,...m}=k.value;mans.set(m.id,m);k.continue()};c.onerror=()=>r()})}catch{}})();
+function manNote(){const v=[...mans.values()],n=x=>new Set(v.filter(m=>m.sys===x).map(m=>m.key)).size,mb=v.reduce((a,m)=>a+m.size,0)/1048576;
+  $('mnote').textContent=v.length?n('cv')+' ColecoVision and '+n('a26')+' Atari manuals on this device ('+(mb<10?mb.toFixed(1):Math.round(mb))+' MB).':'None yet. Pick all your PDFs at once; the app matches them to games by file name.';$('mclear').hidden=!v.length}
+async function addMans(e,sys){
+  const all=[...e.target.files];e.target.value='';if(!all.length)return;await mansReady;
+  const best=new Map();let bad=0,dup=0;                // when a manual comes in two versions, the smaller "_text" one wins
+  for(const f of all){if(!/\.pdf$/i.test(f.name)){bad++;continue}const m=manInfo(f.name,sys),o=best.get(m.id);if(o)dup++;if(!o||(m.text&&!o.m.text))best.set(m.id,{m,f})}
+  let ok=0,i=0,full=false;
+  for(const {m,f} of best.values()){
+    $('mnote').textContent='Saving '+(++i)+' of '+best.size+'…';
+    const had=mans.get(m.id);if(had&&had.text&&!m.text){dup++;continue}
+    try{const data=await f.arrayBuffer();if(!/%PDF/.test(String.fromCharCode(...new Uint8Array(data,0,Math.min(1024,data.byteLength)))))throw 0;
+      m.size=data.byteLength;await mdo('readwrite',st=>st.put({...m,data}));mans.set(m.id,m);ok++}
+    catch(x){if(x&&x.name==='QuotaExceededError'){full=true;break}bad++}
+  }
+  manNote();const got=[...shelf.values()].filter(r=>r.data&&(r.sys||'a26')===sys),hit=got.filter(r=>manKey(r)).length;
+  $('mnote').textContent='Saved '+ok+(ok===1?' PDF':' PDFs')+(dup?', skipped '+dup+(dup===1?' duplicate':' duplicates'):'')+(bad?', and could not read '+bad:'')+'. '+hit+' of your '+got.length+(sys==='cv'?' ColecoVision':' Atari')+' games now have a manual. '+(full?'This device ran out of room for more. ':'')+$('mnote').textContent;
+}
+$('mcv').onchange=e=>addMans(e,'cv');$('ma26').onchange=e=>addMans(e,'a26');
+{let sure=false;$('mclear').onclick=async()=>{const b=$('mclear');if(!sure){sure=true;b.textContent='Tap again to remove';setTimeout(()=>{sure=false;b.textContent='Remove all'},3000);return}
+  try{await mdo('readwrite',st=>st.clear());mans.clear()}catch{}manNote()}}
+function drawManRow(){                                 // on the help card: the button's job, and a way to fix a wrong match
+  const r=cur,sys=r.sys||'a26',key=manKey(r),mine=new Map();for(const m of mans.values())if(m.sys===sys)mine.set(m.key,m.title);
+  $('hman').textContent=key?'Full manual':'Find manual online';$('mpickRow').hidden=r.id==='none'||!mine.size;if($('mpickRow').hidden)return;
+  const ks=new Map([...mans.values()].filter(m=>m.sys===sys).map(m=>[m.key,m.base])),auto=manAuto(r,ks),opt=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};
+  $('mpick').replaceChildren(opt('',auto?'Matched: '+mine.get(auto):'No match found'),opt('-','None, search online'),...[...mine].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,t])=>opt(k,t)));
+  $('mpick').value=(S.man||{})[r.id]||'';
+}
+$('mpick').onchange=()=>{const v=$('mpick').value;S.man={...S.man};if(v)S.man[cur.id]=v;else delete S.man[cur.id];keep();drawManRow()};
+$('hman').addEventListener('click',e=>{const k=manKey(cur);if(!k)return;e.preventDefault();openMan(cur.sys||'a26',k)});
+let pdfLib;const loadPdf=()=>pdfLib||(pdfLib=new Promise((ok,no)=>{const t=document.createElement('script');t.src='pdf.min.js';t.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';ok(pdfjsLib)};t.onerror=()=>{pdfLib=null;no(Error('viewer'))};document.head.append(t)}));
+let doc=null,docNo=0,zoom=1,eye=null;
+async function openMan(sys,key){
+  const ps=partsOf(sys,key);$('manual').showModal();$('mtitle').textContent=ps[0].title;zoom=1;
+  $('mparts').hidden=ps.length<2;$('mparts').replaceChildren(...ps.map(m=>{const b=document.createElement('button');b.textContent=m.part||'Manual';b.onclick=()=>showMan(m);b.dataset.id=m.id;return b}));
+  await showMan(ps[0]);
+}
+async function showMan(m){
+  const no=++docNo;shut();for(const b of $('mparts').children)b.setAttribute('aria-pressed',b.dataset.id===m.id);$('mpages').replaceChildren();$('mstat').textContent='Opening…';
+  try{const [lib,row]=await Promise.all([loadPdf(),mdo('readonly',st=>st.get(m.id))]);if(no!==docNo)return;
+    const d=await lib.getDocument({data:new Uint8Array(row.data),isEvalSupported:false}).promise;if(no!==docNo){d.destroy();return}
+    doc=d;const v=(await d.getPage(1)).getViewport({scale:1});if(no!==docNo)return;
+    $('mstat').textContent='';eye=new IntersectionObserver(es=>{for(const x of es)x.isIntersecting?paint(x.target):wipe(x.target)},{root:$('mscroll'),rootMargin:'120% 0px'});
+    for(let i=1;i<=d.numPages;i++){const g=document.createElement('div');g.className='pg';g.dataset.n=i;g.style.aspectRatio=v.width+'/'+v.height;g.setAttribute('role','img');g.setAttribute('aria-label','Page '+i);$('mpages').append(g)}
+    size();for(const g of $('mpages').children)eye.observe(g);$('mscroll').scrollTop=0;
+  }catch{if(no===docNo)$('mstat').textContent='This manual could not be opened. Try adding it again in Setup.'}
+}
+async function paint(g){                               // only pages near the screen are drawn, so long manuals stay light
+  const d=doc,w=Math.round(Math.min(g.clientWidth*Math.min(devicePixelRatio||1,2),2000));if(!d||!w||g.dataset.w==w)return;g.dataset.w=w;
+  try{const pg=await d.getPage(+g.dataset.n),one=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/one.width}),c=document.createElement('canvas');if(g.dataset.w!=w)return;
+    c.width=w;c.height=Math.round(vp.height);g.style.aspectRatio=one.width+'/'+one.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;if(g.dataset.w==w&&d===doc){for(const o of g.children)o.width=0;g.replaceChildren(c)}else c.width=0
+  }catch{if(g.dataset.w==w)delete g.dataset.w}
+}
+function wipe(g){delete g.dataset.w;for(const c of g.children)c.width=c.height=0;g.replaceChildren()}
+function shut(){if(eye)eye.disconnect();eye=null;for(const g of $('mpages').children)wipe(g);if(doc)doc.destroy();doc=null}
+function size(){const s=$('mscroll'),two=s.clientWidth>=900&&zoom===1;$('mpages').style.width=zoom*100+'%';$('mpages').classList.toggle('two',two);$('mout').disabled=zoom<=1;$('min').disabled=zoom>=3}
+function zoomBy(k){const s=$('mscroll'),y=(s.scrollTop+s.clientHeight/2)/s.scrollHeight,x=(s.scrollLeft+s.clientWidth/2)/s.scrollWidth;zoom=Math.max(1,Math.min(3,zoom+k));size();
+  s.scrollTop=y*s.scrollHeight-s.clientHeight/2;s.scrollLeft=x*s.scrollWidth-s.clientWidth/2;repaint()}
+function repaint(){const s=$('mscroll').getBoundingClientRect();for(const g of $('mpages').children){const r=g.getBoundingClientRect();if(r.bottom>s.top-s.height&&r.top<s.bottom+s.height)paint(g)}}
+$('min').onclick=()=>zoomBy(.5);$('mout').onclick=()=>zoomBy(-.5);
+$('manual').addEventListener('close',()=>{docNo++;shut();$('mpages').replaceChildren()});
+addEventListener('resize',()=>{if($('manual').open&&doc){size();repaint()}});
 $('games').onclick=()=>{$('note').textContent='';drawFilt();drawShelf();$('lib').showModal()};
 const PADDLE=/breakout|warlords|kaboom|night driver|circus|video olympics|casino|tac.?scan|demons to diamonds|steeplechase|street racer|party mix|bugs|blackjack|astroblast|canyon bomber|pong/i;
 function crc(a){let c=~0;for(const b of a){c^=b;for(let k=0;k<8;k++)c=c&1?c>>>1^0xedb88320:c>>>1}return ~c>>>0}
@@ -641,7 +749,7 @@ function idle(){                                     // an empty slot: nothing r
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 $('backup').onclick=async()=>{
   const rows=(await local('getAll')).filter(r=>r.data&&['a26','cv','bios'].includes(r.sys||'a26'));
-  const keepS={};for(const k of ['skin','hand','blend','mute','nudge','bios','last'])keepS[k]=S[k];
+  const keepS={};for(const k of ['skin','hand','blend','mute','nudge','bios','last','man'])keepS[k]=S[k];
   const out={app:'duo2600',version:1,made:new Date().toString(),settings:keepS,games:rows.map(r=>({id:r.id,name:r.name,sys:r.sys||'a26',ctl:r.ctl||'stick',tv:r.tv||'auto',added:r.added||0,help:r.help||'',data:tob64(r.data)}))};
   const url=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='Duo2600 backup '+stamp()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -659,7 +767,7 @@ $('restoreFile').onchange=async e=>{
   }catch{bad++}
   const v=o.settings||{};
   if(['walnut','black','avocado','silver'].includes(v.skin))S.skin=v.skin;if(['right','left'].includes(v.hand))S.hand=v.hand;if(['on','off'].includes(v.blend))S.blend=v.blend;
-  if(typeof v.mute==='boolean')S.mute=v.mute;if(typeof v.nudge==='number')S.nudge=Math.max(-90,Math.min(90,v.nudge));if(['own','free'].includes(v.bios))S.bios=v.bios;
+  if(typeof v.mute==='boolean')S.mute=v.mute;if(typeof v.nudge==='number')S.nudge=Math.max(-90,Math.min(90,v.nudge));if(['own','free'].includes(v.bios))S.bios=v.bios;if(v.man&&typeof v.man==='object')S.man={...v.man};
   keep();document.body.dataset.skin=S.skin;mute();$('nudge').value=S.nudge;layout();draws.forEach(d=>d());
   $('bnote').textContent='Restored '+n+(n===1?' game':' games')+(bad?', and skipped '+bad+' that could not be read':'')+'.';
   if(cur.id==='none'&&v.last){S.want=String(v.last);restored=false;restore()}
