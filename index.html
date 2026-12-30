@@ -96,7 +96,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #keys button{min-height:0;border-radius:9px;background:linear-gradient(#e6e0d6,#b7afa3);color:#1b140e;font:400 22px/1 Righteous,Rubik,sans-serif;box-shadow:0 4px 0 #5f584f;touch-action:none;padding:0}
 #keys button.on{transform:translateY(3px);box-shadow:0 1px 0 #5f584f;background:#ffb27a}
 [data-sys=cv] #color,[data-sys=cv] #dl,[data-sys=cv] #dr,[data-sys=cv] #select,[data-sys=a26] #keysBtn,[data-sys=a26] #fire2{display:none}
-#fires>#fire3,#fires>#fire4{display:none}[data-dual='2'] #fires>#fire2,[data-dual='4'] #fires>button{display:grid!important}[data-dual] #fires .cap{font-size:clamp(14px,min(13cqw,17cqh),26px)}[data-dual='4'] #fires .cap{width:min(78cqw,86cqh,150px)}[data-dual] #fire3 .cap,[data-dual] #fire4 .cap{background:radial-gradient(circle at 40% 30%,var(--hi),var(--mid) 46%,var(--lo))}[data-sys=cv][data-sac=on] #fires>#fire3,[data-sys=cv][data-sac=on] #fires>#fire4{display:grid}
+#fires>#fire3,#fires>#fire4{display:none}[data-dual='2'] #fires>#fire2,[data-dual='4'] #fires>button{display:grid!important}[data-dual='2'] #fires .cap,[data-dual='4'] #fires .cap{font-size:clamp(14px,min(13cqw,17cqh),26px)}[data-dual='4'] #fires .cap{width:min(78cqw,86cqh,150px)}[data-dual='4'] #fire3 .cap,[data-dual='4'] #fire4 .cap{background:radial-gradient(circle at 40% 30%,var(--hi),var(--mid) 46%,var(--lo))}[data-sys=cv][data-sac=on] #fires>#fire3,[data-sys=cv][data-sac=on] #fires>#fire4{display:grid}
 #fire3 .cap{background:radial-gradient(circle at 40% 30%,#c9a3e8,#7d4bb0 46%,#4b2873)}#fire4 .cap{background:radial-gradient(circle at 40% 30%,#7fb4ff,#1f4fd1 46%,#132c7a)}[data-sac=on] #fire .cap{background:radial-gradient(circle at 40% 30%,#f6e07a,#c9a019 46%,#7d6208)}[data-sac=on] #fire2 .cap{background:radial-gradient(circle at 40% 30%,#ffbf7a,#e06b12 46%,#8a3d05)}
 [data-sac=on] #fires .cap{width:min(78cqw,86cqh,150px)}
 [data-sys=cv] #sw{grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
@@ -132,7 +132,9 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 #mpickRow select{min-height:44px;max-width:100%;padding:0 12px;border:0;border-radius:10px;background:#0f0b08;color:var(--ink);font:500 16px Rubik,sans-serif}#mpickRow[hidden]{display:none}
 .pick{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:#4a392d;font-weight:600;cursor:pointer;position:relative}.pick:focus-within{outline:3px solid #ffd27a}.pick input{position:absolute;opacity:0;width:1px;height:1px}
 .mbtns{display:flex;flex-wrap:wrap;gap:8px}
-#manual{width:calc(100% - 12px);max-width:1500px;height:calc(100% - 12px);max-height:none}
+#manual{position:fixed;width:auto;height:auto;max-width:1500px;max-height:none;margin:0 auto;inset:max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+@media (pointer:coarse) and (orientation:landscape) and (min-width:860px) and (max-width:1000px){#manual{right:max(84px,env(safe-area-inset-right,0px))}}   /* unfolded and sideways, iOS floats its status pill over the right edge */
+#manual header{justify-content:flex-start}
 #manual>div{height:100%;box-sizing:border-box;padding:12px;gap:10px;display:flex;flex-direction:column}
 #manual h2{font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #manual header span{display:flex;gap:8px;flex:none}#manual header button:disabled{opacity:.4}
@@ -177,7 +179,7 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <p class="hfoot">Each line is "control — what it does". Edit keeps your own version for this game; Use original brings the built-in card back.</p>
 </div></dialog>
 <dialog id="manual" aria-labelledby="mtitle"><div>
-<header><h2 id="mtitle">Manual</h2><span><button id="mout" aria-label="Smaller">−</button><button id="min" aria-label="Larger">+</button><button data-close>Done</button></span></header>
+<header><span><button data-close>Done</button><button id="mout" aria-label="Smaller">−</button><button id="min" aria-label="Larger">+</button></span><h2 id="mtitle">Manual</h2></header>
 <div class="seg" id="mparts" hidden></div>
 <p id="mstat" role="status"></p>
 <div id="mscroll" tabindex="0"><div id="mpages"></div></div>
@@ -687,7 +689,7 @@ async function paint(g){                               // only pages near the sc
 }
 function wipe(g){delete g.dataset.w;for(const c of g.children)c.width=c.height=0;g.replaceChildren()}
 function shut(){if(eye)eye.disconnect();eye=null;for(const g of $('mpages').children)wipe(g);if(doc)doc.destroy();doc=null}
-function size(){const s=$('mscroll'),two=s.clientWidth>=900&&zoom===1;$('mpages').style.width=zoom*100+'%';$('mpages').classList.toggle('two',two);$('mout').disabled=zoom<=1;$('min').disabled=zoom>=3}
+function size(){const s=$('mscroll'),two=s.clientWidth>=800&&zoom===1;$('mpages').style.width=zoom*100+'%';$('mpages').classList.toggle('two',two);$('mout').disabled=zoom<=1;$('min').disabled=zoom>=3}
 function zoomBy(k){const s=$('mscroll'),y=(s.scrollTop+s.clientHeight/2)/s.scrollHeight,x=(s.scrollLeft+s.clientWidth/2)/s.scrollWidth;zoom=Math.max(1,Math.min(3,zoom+k));size();
   s.scrollTop=y*s.scrollHeight-s.clientHeight/2;s.scrollLeft=x*s.scrollWidth-s.clientWidth/2;repaint()}
 function repaint(){const s=$('mscroll').getBoundingClientRect();for(const g of $('mpages').children){const r=g.getBoundingClientRect();if(r.bottom>s.top-s.height&&r.top<s.bottom+s.height)paint(g)}}
