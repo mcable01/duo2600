@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duo 2600</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Duo 2600">
+<meta name="theme-color" content="#17120e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Righteous&family=Rubik:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff4e2;--dim:#d9c3a4;--black:#17120e;--rim:#3a2e25;--orange:#f2641d;--wood:#7a4420;--hi:#ff9350;--mid:#ee5a12;--lo:#c23f05;--deep:#7d2c05;--btn:#d9500c;--wood1:#8f5429;--wood2:#6b3a1a;--floor:#5e3216}
+body[data-skin=black]{--wood1:#2c2622;--wood2:#151110;--floor:#120e0b}
+body[data-skin=avocado]{--wood1:#6f7a2c;--wood2:#4a541b;--floor:#3c4416;--orange:#e8a514;--hi:#ffd36a;--mid:#e8a514;--lo:#b87a06;--deep:#6e4602;--btn:#c08308}
+body[data-skin=silver]{--wood1:#3d4046;--wood2:#202226;--floor:#1b1d20;--orange:#4a90ee;--hi:#78b8ff;--mid:#2f7de0;--lo:#1a56a8;--deep:#0f3366;--btn:#2a6fd0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--floor)}
+body,button,input{font:500 16px/1.3 Rubik,system-ui,sans-serif;color:var(--ink)}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* The console: one grid, three arrangements picked in script from the space available */
+#con{position:fixed;inset:0;display:grid;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+ background:repeating-linear-gradient(91deg,#0000 0 9px,#3b1c0a2e 10px 11px,#0000 13px 27px,#ffbe7a14 28px 30px),repeating-linear-gradient(89.4deg,#40200c33 0 2px,#0000 3px 17px),linear-gradient(var(--wood1),var(--wood2))}
+#deck{display:contents}
+#con[data-l=tall]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 52px "sw sw" 60px "stick fire" minmax(150px,.72fr)/1.15fr 1fr}
+#con[data-l=fold]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 60px "sw sw" 76px "stick fire" calc(var(--deck) - 136px)/1.1fr 1fr}
+#con[data-l=wide]{grid-template:"bar bar bar" 50px "stick tv fire" minmax(0,1fr) "sw sw sw" 62px/minmax(130px,1fr) var(--tvw) minmax(130px,1fr)}
+#con[data-hand=left][data-l=tall],#con[data-hand=left][data-l=fold]{grid-template-columns:1fr 1.1fr}
+#con[data-hand=left] #stick{grid-area:fire}#con[data-hand=left] #fires{grid-area:stick}
+/* TV */
+#tv{grid-area:tv;position:relative;background:#050403;display:grid;place-items:center;overflow:hidden;box-shadow:0 3px 0 #2b1509}
+[data-l=wide] #tv{margin:9px 7px;border-radius:14px;box-shadow:0 0 0 5px var(--black),0 0 0 7px #3a2e25}
+#pic{image-rendering:pixelated;display:block}
+#msg{position:absolute;inset:auto 12px 12px;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+#msg.on{opacity:1}#msg span{display:inline-block;background:#17120ee6;padding:8px 14px;border-radius:10px;font-size:15px}
+</style>
+</head>
+<body>
+<main id="con" data-l="tall" data-sys="a26">
+<section id="tv" aria-label="Game screen"><canvas id="pic" width="160" height="212"></canvas><div id="msg" role="status"><span></span></div></section>
+<div id="deck">
+<style>
+#bar{grid-area:bar;display:flex;align-items:center;gap:8px;padding:4px max(10px,2vw);background:var(--black)}
+[data-l=wide] #bar{background:none}
+#con[data-l=wide]{padding-top:0}
+#bar button{height:44px;padding:0 14px;border-radius:10px;background:var(--rim);font-weight:600;white-space:nowrap}
+#bar button:active{background:#54443a}
+#games{flex:1;display:flex;align-items:center;gap:10px;overflow:hidden}
+#games b{font:400 19px/1.1 Righteous,Rubik,sans-serif;overflow:hidden;text-overflow:ellipsis}
+#games svg{flex:none}
+[data-l=tall] #bar{gap:6px}[data-l=tall] #bar button{padding:0 10px;font-size:15px}[data-l=tall] #games svg{display:none}
+[data-l=wide] #games{flex:0 1 360px;margin-right:auto}
+#sw{grid-area:sw;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:7px max(10px,2vw);background:linear-gradient(#231b15,#120e0b)}
+[data-l=wide] #sw{background:none;max-width:680px;width:100%;height:100%;margin:auto;padding-top:4px}
+#sw button{border-radius:9px;background:linear-gradient(#d8d2c8,#a49c90);color:#1b140e;font-size:14px;font-weight:600;line-height:1.15;box-shadow:0 4px 0 #5f584f;padding:0 2px}
+#sw button small{display:block;font-size:13px;font-weight:500}
+#sw button:active,#sw .down{transform:translateY(3px);box-shadow:0 1px 0 #5f584f}
+#sw .key{background:linear-gradient(var(--hi),var(--btn));box-shadow:0 4px 0 var(--deep)}
+#sw .key:active,#sw .key.down{box-shadow:0 1px 0 var(--deep)}
+</style>
+<nav id="bar">
+<button id="games" aria-label="Choose a game"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 2h16v14h-3v4H6v-4H3z" fill="#f2641d"/><path d="M6 5h10v6H6z" fill="#fff4e2"/></svg><b id="title">Choose a game</b></button>
+<button id="pause">Pause</button><button id="sound">Mute</button><button id="opts">Setup</button>
+</nav>
+<div id="sw">
+<button id="color">TV<small>Color</small></button><button id="dl">Left<small>B, easier</small></button><button id="dr">Right<small>B, easier</small></button>
+<button id="keysBtn" class="cvkey">Keypad</button><button id="select" class="key">Select</button><button id="reset" class="key">Reset</button>
+</div>
+<style>
+#stick,#fires>button{position:relative;touch-action:none;background:none;display:grid;place-items:center;padding:0;container-type:size}
+#stick{grid-area:stick}#fires{grid-area:fire;display:flex;flex-direction:column}#fires>button{flex:1;min-height:0}
+#dish{position:relative;width:min(88cqw,88cqh,300px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 42%,#0b0806 0 30%,#2a211a 31% 62%,#17120e 63%);box-shadow:inset 0 0 0 4px #3a2e25,0 7px 0 #3f1e0b}
+#dish i{position:absolute;width:0;height:0;border:9px solid #0000;border-bottom:13px solid #6d5b4d;left:calc(50% - 9px);top:6%;transform-origin:9px calc(min(88cqw,88cqh,300px)*.44)}
+#dish i.on{border-bottom-color:var(--orange)}
+#ball{position:absolute;inset:26%;border-radius:50%;background:radial-gradient(circle at 36% 28%,#7a6a5e 0,#382c24 34%,#17120e 78%);box-shadow:0 12px 14px #0009}
+#knob{display:none;position:absolute;inset:14%;border-radius:50%;background:repeating-conic-gradient(#17120e 0 5deg,#3f332a 5deg 10deg)}
+#knob::after{content:"";position:absolute;inset:11%;border-radius:50%;background:linear-gradient(#54443a,#241c16)}
+#knob::before{content:"";position:absolute;z-index:1;left:calc(50% - 4px);top:14%;width:8px;height:28%;border-radius:4px;background:var(--orange)}
+.paddle #knob{display:block}.paddle #ball,.paddle #dish i{display:none}
+.cap{width:min(72cqw,72cqh,210px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:400 clamp(17px,15cqw,34px)/1 Righteous,Rubik,sans-serif;color:#fff;background:radial-gradient(circle at 40% 30%,var(--hi),var(--mid) 46%,var(--lo));box-shadow:0 11px 0 var(--deep),0 11px 0 8px #17120e,0 0 0 8px #17120e}
+#fires>.on .cap{transform:translateY(8px);box-shadow:0 3px 0 var(--deep),0 3px 0 8px #17120e,0 0 0 8px #17120e}
+[data-sys=cv] .cap{width:min(78cqw,76cqh,170px);font-size:clamp(15px,min(15cqw,18cqh),30px)}
+[data-sys=cv][data-l=tall] .cap{box-shadow:0 5px 0 var(--deep),0 5px 0 5px #17120e,0 0 0 5px #17120e}
+</style>
+<div id="stick" role="application" aria-label="Joystick. On a keyboard use the arrow keys."><div id="dish"><i data-d="up"></i><i data-d="right" style="transform:rotate(90deg)"></i><i data-d="down" style="transform:rotate(180deg)"></i><i data-d="left" style="transform:rotate(270deg)"></i><div id="ball"></div><div id="knob"></div></div></div>
+<div id="fires"><button id="fire"><span class="cap">Fire</span></button><button id="fire2"><span class="cap">Fire R</span></button></div>
+<style>
+#keys{grid-area:keys;display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px;touch-action:none}
+#keys button{min-height:0;border-radius:9px;background:linear-gradient(#e6e0d6,#b7afa3);color:#1b140e;font:400 22px/1 Righteous,Rubik,sans-serif;box-shadow:0 4px 0 #5f584f;touch-action:none;padding:0}
+#keys button.on{transform:translateY(3px);box-shadow:0 1px 0 #5f584f;background:#ffb27a}
+[data-sys=cv] #color,[data-sys=cv] #dl,[data-sys=cv] #dr,[data-sys=cv] #select,[data-sys=a26] #keysBtn,[data-sys=a26] #fire2{display:none}
+[data-sys=cv] #sw{grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
+[data-sys=cv][data-pad=in] #sw{grid-template-columns:minmax(0,220px)}[data-sys=cv][data-pad=in] #keysBtn{display:none}
+[data-sys=cv][data-pad=in] #keys{display:grid}
+#con[data-sys=cv][data-l=fold]{grid-template:"tv tv tv" minmax(0,1fr) "bar bar bar" 60px "sw sw sw" 58px "stick keys fire" calc(var(--deck) - 118px)/1.15fr 1fr .72fr}
+#con[data-sys=cv][data-l=fold][data-hand=left]{grid-template-columns:.72fr 1fr 1.15fr}
+#con[data-sys=cv][data-l=wide][data-pad=in]{grid-template:"bar bar bar" 50px "stick tv fire" minmax(0,1fr) "keys tv fire" 240px "sw sw sw" 62px/minmax(130px,1fr) var(--tvw) minmax(130px,1fr)}
+#con[data-sys=cv][data-l=wide][data-pad=in][data-hand=left]{grid-template-areas:"bar bar bar" "stick tv fire" "stick tv keys" "sw sw sw"}
+/* Where the keypad has no room of its own, it takes over the joystick's place while it is open */
+[data-pad=open] #keys{display:grid}
+[data-pad=open][data-l=wide] #keys{grid-area:stick}[data-pad=open][data-l=wide][data-hand=left] #keys{grid-area:fire}
+[data-pad=open] #stick{display:none}
+[data-pad=open][data-l=tall] #keys{grid-area:stick}[data-pad=open][data-l=tall][data-hand=left] #keys{grid-area:fire}
+</style>
+<div id="keys" role="group" aria-label="ColecoVision keypad"></div>
+</div>
+</main>
+<style>
+dialog{border:0;margin:auto;padding:0;width:min(620px,calc(100% - 20px));max-height:calc(100% - 20px);border-radius:18px;background:#241a13;color:var(--ink);box-shadow:0 20px 60px #000a}
+dialog::backdrop{background:#0b0705b8}
+dialog>div{padding:18px;display:grid;gap:16px}
+dialog h2{margin:0;font:400 28px/1.05 Righteous,Rubik,sans-serif}
+dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+dialog button,.add{min-height:44px;padding:0 16px;border-radius:10px;background:#4a392d;font-weight:600}
+.add{display:grid;place-items:center;background:var(--btn);min-height:52px;cursor:pointer;color:#fff}
+.add:focus-within{outline:3px solid #ffd27a}
+.add input{position:absolute;opacity:0;width:1px;height:1px}
+dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-select:text}
+#shelf{display:grid;gap:18px}
+#shelf h3{margin:0 0 10px;font:400 20px/1.1 Righteous,Rubik,sans-serif;color:var(--dim)}
+#shelf ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0;padding:0;list-style:none}
+#shelf li{display:grid;background:#0f0b08;border-radius:10px 10px 4px 4px;padding:8px 8px 4px}
+#shelf .cart{min-height:84px;border-radius:5px;padding:10px;text-align:left;font:400 18px/1.12 Righteous,Rubik,sans-serif;color:#fff;overflow-wrap:anywhere}
+#shelf .cart small{display:block;min-height:0;margin-top:6px;font:500 13px/1.2 Rubik,sans-serif;color:#fffd}
+#shelf .cart.now{outline:3px solid #ffd27a}
+#shelf .rm,#shelf li>small{min-height:44px;background:none;font-size:14px;font-weight:500;color:var(--dim);display:grid;place-items:center}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.seg{display:flex;background:#0f0b08;border-radius:12px;padding:4px}
+.seg button{background:none;padding:0 14px}.seg button[aria-pressed=true]{background:var(--btn)}
+input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
+#find{flex:1 1 200px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#0f0b08;-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}
+#find::placeholder{color:var(--dim);opacity:.8}
+#shelf>p{text-align:center;padding:12px 0}
+.restore{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-weight:600;cursor:pointer;position:relative}
+.restore:focus-within{outline:3px solid #ffd27a}.restore input{position:absolute;opacity:0;width:1px;height:1px}
+#bnote:empty{display:none}
+</style>
+<dialog id="lib" aria-labelledby="h1"><div>
+<header><h2 id="h1">Games</h2><button data-close>Close</button></header>
+<label class="add">Add game files<input id="file" type="file" multiple></label>
+<div class="row" id="shelfTools"><input id="find" type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" enterkeyhint="search"><div class="seg" id="shelfSys" role="group" aria-label="Show games for"><button data-v="all">All</button><button data-v="a26">Atari 2600</button><button data-v="cv">ColecoVision</button></div></div>
+<div id="shelf"></div>
+<p id="note" role="status"></p>
+<p>Atari 2600: .a26 or .bin. ColecoVision: .col, .rom or .bin. Zip files work too. Use homebrew that its author gives away, or copies of cartridges you own. If a ColecoVision game misbehaves, you can also add your own 8 KB ColecoVision BIOS file here.</p>
+</div></dialog>
+<dialog id="set" aria-labelledby="h2"><div>
+<header><h2 id="h2">Setup</h2><button data-close>Done</button></header>
+<div class="row" id="ctlRow"><span>Controller for this game</span><div class="seg" id="ctl"><button data-v="stick">Joystick</button><button data-v="paddle">Paddle</button></div></div>
+<div class="row"><span>TV standard for this game</span><div class="seg" id="std"><button data-v="auto">Auto</button><button data-v="ntsc">NTSC</button><button data-v="pal">PAL</button></div></div>
+<div class="row"><span>Color theme</span><div class="seg" id="skin"><button data-v="walnut">Walnut</button><button data-v="black">Black</button><button data-v="avocado">Avocado</button><button data-v="silver">Silver</button></div></div>
+<div class="row"><span>Smooth out sprite flicker</span><div class="seg" id="blend"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+<div class="row"><span>Joystick side</span><div class="seg" id="hand"><button data-v="right">Left</button><button data-v="left">Right</button></div></div>
+<div class="row" id="nudgeRow"><label for="nudge">Move the picture edge to meet the fold</label><input id="nudge" type="range" min="-90" max="90" step="2"></div>
+<div class="row" id="biosRow"><span>ColecoVision startup ROM</span><div class="seg" id="bios"><button data-v="own">Yours</button><button data-v="free">Free one</button></div></div>
+<div class="row" id="backupRow"><span>Your games and settings</span><div class="seg"><button id="backup">Back up</button><label id="restoreBtn" class="restore">Restore<input id="restoreFile" type="file" accept=".json,application/json"></label></div></div>
+<p id="bnote" role="status"></p>
+<button id="power">Restart this cartridge</button>
+<p>Keyboard: arrow keys, Space to fire, Enter for Reset, Tab for Select. On ColecoVision, X is the right fire button and the number keys, minus and equals are the keypad. Emulator cores: 6502.ts by Christian Speckner and ColecoVision by Monte Ohrt. Startup ROM: ColecoJam BIOS. All are MIT licensed. This page isn't connected with Atari or Coleco. Your games are kept only on this device: use Back up to save them to a file, and Restore to load that file here or on another device.</p>
+</div></dialog>
+<script src="vcs-core.js"></script>
+<script src="coleco-core.js"></script>
+<script src="coleco-bios.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), con=$('con'), pic=$('pic'), g=pic.getContext('2d',{alpha:false});
+const NONE={id:'none',name:'Choose a game',sys:'a26',ctl:'stick',data:null};   // nothing in the slot yet
+function unb64(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+function tob64(a){let s='';for(let i=0;i<a.length;i+=4096)s+=String.fromCharCode(...a.subarray(i,i+4096));return btoa(s)}
+
+/* ---------- remembered settings (this browser only) ---------- */
+const S=Object.assign({last:'',mute:false,blend:'on',hand:'right',nudge:0,bios:'own',skin:'walnut'},(()=>{try{return JSON.parse(localStorage.duo2600)}catch{return {}}})());
+const keep=()=>{try{localStorage.duo2600=JSON.stringify(S)}catch{}
+};
+function prefsIn(v){
+  if(['walnut','black','avocado','silver'].includes(v.skin))S.skin=v.skin;if(['right','left'].includes(v.hand))S.hand=v.hand;
+  if(['on','off'].includes(v.blend))S.blend=v.blend;if(typeof v.mute==='boolean')S.mute=v.mute;if(typeof v.nudge==='number')S.nudge=Math.max(-90,Math.min(90,v.nudge));
+  try{localStorage.duo2600=JSON.stringify(S)}catch{}
+  document.body.dataset.skin=S.skin;$('sound').textContent=S.mute?'Unmute':'Mute';$('nudge').value=S.nudge;layout();
+}
+document.body.dataset.skin=S.skin;
+if(!S.mdCut){S.mdCut=Date.now();keep()}                 // Genesis games added before this moment were cleared from the shelf
+const mdGone=r=>r&&r.sys==='md'&&(r.added||0)<=S.mdCut;
+let msgT;function say(t,ms=4000){$('msg').firstChild.textContent=t;$('msg').classList.add('on');clearTimeout(msgT);if(ms)msgT=setTimeout(()=>$('msg').classList.remove('on'),ms)}
+
+/* ---------- layout ---------- */
+let padOpen=false;
+function layout(){
+  const w=con.clientWidth,h=con.clientHeight;if(!w||!h)return;
+  const l=w>h*1.1?'wide':w>=560&&h>=700?'fold':'tall';
+  con.dataset.l=l;con.dataset.hand=S.hand;
+  const cvOn=con.dataset.sys==='cv',asp=cvOn?1.45:4/3;                 // ColecoVision pixels are a little wider than square
+  con.dataset.pad=!cvOn?'':l==='fold'||(l==='wide'&&w>800&&h>500)?'in':padOpen?'open':'shut';$('keysBtn').textContent=padOpen?'Joystick':'Keypad';
+  $('keys').style.gridTemplateColumns='';
+  // Open and upright, the inner screen is 951 points tall, so the fold sits about 475 above its bottom edge.
+  con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,h*.56)+S.nudge))+'px');
+  if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((h-130)*asp+14,w-(w>800?340:264)))+'px');
+  $('nudgeRow').hidden=l!=='fold';$('nudgeRow').style.display=l==='fold'?'':'none';
+  const t=$('tv');t.style.height='';t.style.alignSelf='';
+  const W=t.clientWidth,H=t.clientHeight,k=Math.min(W/asp,H);
+  pic.style.width=Math.floor(k*asp)+'px';pic.style.height=Math.floor(k)+'px';
+  if(l==='wide'){t.style.height=Math.floor(k)+'px';t.style.alignSelf='center'}   // in landscape the black screen hugs the picture, so spare height shows as console, never as a black band
+}
+const ro=new ResizeObserver(layout);ro.observe(con);ro.observe($('tv'));
+function relayout(){const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}layout()};fix();for(const t of [150,400,900])setTimeout(fix,t)}   // folding and turning settle in steps, so measure again once they finish
+addEventListener('orientationchange',relayout);addEventListener('resize',relayout);if(window.visualViewport)visualViewport.addEventListener('resize',relayout);
+
+/* ---------- sound: the TIA's samples go through a small ring buffer ---------- */
+const RING=16384,ring=new Float32Array(RING);let wr=0,rd=0,rate=31440,ac=null;
+function wake(){
+  if(!ac){
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    try{ac=new C({latencyHint:'interactive'})}catch{return}
+    const n=ac.createScriptProcessor(1024,1,1);let last=0,x0=0,y0=0,primed=false;
+    n.onaudioprocess=e=>{
+      const o=e.outputBuffer.getChannelData(0);let fill=wr-rd;
+      if(!primed&&fill>2200)primed=true;
+      const step=rate/ac.sampleRate*(1+Math.max(-.01,Math.min(.01,(fill-2600)/120000)));
+      for(let i=0;i<o.length;i++){
+        if(primed&&wr-rd>2){const p=Math.floor(rd),f=rd-p,a=ring[p%RING],b=ring[(p+1)%RING];last=a+(b-a)*f;rd+=step}else primed=false;
+        y0=last-x0+.997*y0;x0=last;o[i]=S.mute?0:y0*.55;       // removes the constant offset, so no thump
+      }
+    };
+    n.connect(ac.destination);ac._n=n;
+  }
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+}
+for(const e of ['pointerup','touchend','keydown'])addEventListener(e,wake,{capture:true,passive:true});
+
+/* ---------- the machine ---------- */
+const factory=new VCS.CartridgeFactory();
+let board=null,cv=null,cur=NONE,hz=0,running=false,dead=false,img,shown,prev,surfs,si=0,fresh=null,loadNo=0;
+function linesPerFrame(cart){                       // PAL cartridges draw about 312 lines, NTSC about 262
+  const b=new VCS.Board(VCS.Config.create({tvMode:0,pcmAudio:false,emulatePaddles:false,randomSeed:.5}),cart);
+  const v=b.getVideoOutput(),s=VCS.Surface.createFromArrayBuffer(160,v.getHeight(),new ArrayBuffer(640*v.getHeight()));
+  v.setSurfaceFactory(()=>s);b.trap.addHandler(()=>{bad=true});
+  let bad=false,n=0;const seen=[];v.newFrame.addHandler(()=>{seen.push(n);n=0});
+  for(let i=0;i<312*45&&!bad;i++){b.tick(228);n++}
+  const t=seen.slice(-15).sort((a,b)=>a-b);return t[t.length>>1]||262;
+}
+const FREEBIOS=unb64(COLECO_BIOS);let ownBios=null;
+function insertColeco(rom){                         // same contract as the Atari path: fresh frames in, samples to the ring
+  const m=new CV.ColecoVision();m.setBios(S.bios==='own'&&ownBios?ownBios:FREEBIOS);
+  if(rom.tv==='pal')m.setTv('pal');
+  m.insertCartridge(CV.createCartridge(rom.data,CV.detectKind(rom.data)));
+  rate=48000;rd=wr=0;m.audio.setRates(m.clockHz,rate);
+  const W=CV.FRAME_WIDTH,H=CV.FRAME_HEIGHT,a=new Uint32Array(W*H),f={getBuffer:()=>a};
+  m.onFrame=b=>{if(cv!==m)return;for(let i=0;i<b.length;i++)a[i]=CV.PALETTE[b[i]];fresh=f};
+  board=null;cv=m;hz=m.clockHz;screenSize(W,H);
+}
+function screenSize(W,H){pic.width=W;pic.height=H;img=g.createImageData(W,H);shown=new Uint32Array(img.data.buffer);prev=null;fresh=null}
+function started(rom,hint){
+  cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';padOpen=false;
+  $('fire').firstChild.textContent=rom.sys==='cv'?'Fire L':'Fire';$('fire2').firstChild.textContent='Fire R';
+  $('msg').classList.remove('on');S.last=rom.id;keep();$('title').textContent=rom.name;$('stick').className=rom.ctl==='paddle'?'paddle':'';
+  pot=.5;turn();layout();setRun(true);push();if(hint)say(hint);
+}
+async function insert(rom){
+  if(!rom||!rom.data)return false;
+  const no=++loadNo;if(rom.sys!=='cv'&&rom.sys!=='a26'&&rom.sys)return false;
+  if(rom.sys==='cv'){try{insertColeco(rom);started(rom,'Press a fire button to skip the title');return true}catch(e){say('That file did not load as a ColecoVision cartridge.');return false}}
+  try{
+    let tv=rom.tv||'auto';
+    if(tv==='auto'){try{tv=linesPerFrame(await factory.createCartridge(rom.data))>285?'pal':'ntsc'}catch{tv='ntsc'}}
+    const cart=await factory.createCartridge(rom.data);if(no!==loadNo)return;
+    const b=new VCS.Board(VCS.Config.create({tvMode:tv==='pal'?1:0,pcmAudio:true,emulatePaddles:rom.ctl==='paddle'}),cart),v=b.getVideoOutput(),H=v.getHeight();
+    board=b;cv=null;hz=tv==='pal'?312*228*50:262*228*60;
+    screenSize(160,H);
+    surfs=[0,1,2].map(()=>VCS.Surface.createFromArrayBuffer(160,H,new ArrayBuffer(640*H)).fill(0xff000000));
+    v.setSurfaceFactory(()=>surfs[si=(si+1)%3]);
+    v.newFrame.addHandler(s=>{if(board===b)fresh=s});
+    const pcm=b.getPCMChannel();rate=pcm.getSampleRate();rd=wr=0;
+    pcm.setFrameBufferFactory(()=>new VCS.AudioOutputBuffer(new Float32Array(256),rate));
+    pcm.newFrame.addHandler(f=>{const c=f.getContent();if(wr-rd>9000)return;for(let i=0;i<c.length;i++)ring[wr++%RING]=c[i]});
+    b.trap.addHandler(()=>{if(board===b){dead=true;say('This cartridge crashed. Tap Setup, then Restart.',0)}});
+    b.resume();b.setAudioEnabled(true);
+    b.getControlPanel().getColorSwitch().toggle(sw.color);b.getControlPanel().getDifficultySwitchP0().toggle(!sw.dl);b.getControlPanel().getDifficultySwitchP1().toggle(!sw.dr);
+    started(rom,'');
+    return true;
+  }catch(e){say('That file did not load as a 2600 cartridge.');return false}
+}
+function setRun(on){running=on;$('pause').textContent=on?'Pause':'Play';if(!on)say('Paused',0);else if($('msg').textContent==='Paused')$('msg').classList.remove('on');rd=wr}
+
+let was=0,owed=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt=Math.min(.05,(now-was)/1000);was=now;
+  if(!(board||cv)||dead||!running||document.hidden||document.querySelector('dialog[open]')){owed=0;return}
+  for(const r of [60,120,50])if(Math.abs(dt*r-1)<.12)dt=1/r;      // steady steps on a steady display
+  owed+=dt*hz;
+  if(cv){while(owed>=CV.CYCLES_PER_LINE){cv.runLine();owed-=CV.CYCLES_PER_LINE}const c=cv.audio.takeSamples();if(wr-rd<9000)for(let i=0;i<c.length;i++)ring[wr++%RING]=c[i]*1.6}
+  else{const n=Math.floor(owed);owed-=n;
+  try{board.tick(n)}catch{dead=true;say('This cartridge crashed. Tap Setup, then Restart.',0)}}
+  if(fresh){
+    const a=fresh.getBuffer();
+    if(S.blend==='on'&&prev)for(let i=0;i<a.length;i++){const p=a[i],q=prev[i];shown[i]=p===q?p:(((p&0xfefefe)>>>1)+((q&0xfefefe)>>>1)|0xff000000)>>>0}
+    else shown.set(a);
+    prev=prev||new Uint32Array(a.length);prev.set(a);
+    g.putImageData(img,0,0);fresh=null;
+  }
+}
+requestAnimationFrame(frame);
+
+/* ---------- controls ---------- */
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch{}};
+const held={touch:{},key:{},pad:{}};
+function push(){
+  const on=d=>!!(held.touch[d]||held.key[d]||held.pad[d]);
+  for(const i of document.querySelectorAll('#dish i'))i.classList.toggle('on',on(i.dataset.d));
+  for(const id of ['fire','fire2'])$(id).classList.toggle('on',on(id));
+  let keys=0;for(const b of $('keys').children){const p=on('k'+b.textContent);b.classList.toggle('on',p);if(p)keys|=CV.keyBit(b.textContent)}
+  if(cv){const D=CV.Dir;cv.controllers.inputs[0].set('page',{dirs:(on('up')?D.Up:0)|(on('right')?D.Right:0)|(on('down')?D.Down:0)|(on('left')?D.Left:0),leftFire:on('fire'),rightFire:on('fire2'),keys});return}
+  if(!board)return;const j=board.getJoystick0(),pd=cur.ctl==='paddle';
+  j.getUp().toggle(!pd&&on('up'));j.getDown().toggle(!pd&&on('down'));j.getLeft().toggle(!pd&&on('left'));
+  j.getRight().toggle(pd?on('fire'):on('right'));          // a paddle's button is wired to the stick's right contact
+  j.getFire().toggle(!pd&&on('fire'));
+}
+let pot=.5;function turn(){pot=Math.max(0,Math.min(1,pot));if(board)board.getPaddle(0).setValue(1-pot);$('knob').style.transform='rotate('+(pot*270-135)+'deg)'}
+const st=$('stick');let sid=null,lx=0;
+function aim(e){
+  if(cur.ctl==='paddle'){pot+=(e.clientX-lx)/230;lx=e.clientX;turn();return}
+  const r=$('dish').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,m=Math.hypot(x,y),t=held.touch;
+  t.up=t.down=t.left=t.right=false;
+  if(m>r.width*.09){const a=Math.atan2(y,x),c=Math.cos(a),s=Math.sin(a);t.right=c>.39;t.left=c<-.39;t.down=s>.39;t.up=s<-.39}
+  const q=Math.min(m,r.width*.2)/(m||1);$('ball').style.transform=`translate(${x*q}px,${y*q}px)`;push();
+}
+const drop=e=>{if(e.pointerId!==sid)return;sid=null;const t=held.touch;t.up=t.down=t.left=t.right=false;$('ball').style.transform='';push()};
+st.addEventListener('pointerdown',e=>{sid=e.pointerId;lx=e.clientX;try{st.setPointerCapture(sid)}catch{}aim(e)});
+st.addEventListener('pointermove',e=>{if(e.pointerId===sid)aim(e)});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])st.addEventListener(n,drop);
+function loose(){sid=null;const t=held.touch;t.up=t.down=t.left=t.right=false;$('ball').style.transform='';push()}   // a missed release never leaves a direction held
+for(const n of ['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===sid)loose()},true);
+for(const n of ['touchend','touchcancel'])st.addEventListener(n,e=>{if(![...e.touches].some(t=>st.contains(t.target)))loose()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){held.key={};loose()}});
+function hold(el,down,up){let id=null;
+  el.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;try{el.setPointerCapture(id)}catch{}buzz();down()});
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(n,e=>{if(e.pointerId===id){id=null;up()}})}
+hold($('fire'),()=>{held.touch.fire=true;push();if(/^Press/.test($('msg').textContent))$('msg').classList.remove('on')},()=>{held.touch.fire=false;push()});
+for(const id of ['fire2'])hold($(id),()=>{held.touch[id]=true;push()},()=>{held.touch[id]=false;push()});
+for(const k of '123456789*0#'){const b=document.createElement('button');b.textContent=k;$('keys').append(b);hold(b,()=>{held.touch['k'+k]=true;push()},()=>setTimeout(()=>{held.touch['k'+k]=false;push()},90))}
+hold($('keysBtn'),()=>{padOpen=!padOpen;layout()},()=>{});
+const panel=n=>board&&board.getControlPanel()[n==='select'?'getSelectSwitch':'getResetButton']();
+for(const n of ['select','reset'])hold($(n),()=>{if(cv){if(n==='reset')cv.pressReset();return}const p=panel(n);p&&p.toggle(true)},()=>setTimeout(()=>{const p=panel(n);p&&p.toggle(false)},50));
+for(const id of ['stick','fires','keys','sw'])$(id).addEventListener('touchstart',e=>e.cancelable&&e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault());
+const sw={color:false,dl:false,dr:false};             // color: true = black and white; dl/dr: true = A
+hold($('color'),()=>{sw.color=!sw.color;$('color').lastChild.textContent=sw.color?'B/W':'Color';board&&board.getControlPanel().getColorSwitch().toggle(sw.color)},()=>{});
+for(const [id,m] of [['dl','getDifficultySwitchP0'],['dr','getDifficultySwitchP1']])hold($(id),()=>{sw[id]=!sw[id];$(id).lastChild.textContent=sw[id]?'A, harder':'B, easier';board&&board.getControlPanel()[m]().toggle(!sw[id])},()=>{});
+const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Space:'fire',KeyX:'fire2',Minus:'k*',Equal:'k#'};for(let i=0;i<10;i++)KEYS['Digit'+i]=KEYS['Numpad'+i]='k'+i;
+function key(e,on){
+  if(on&&document.querySelector('dialog[open]'))return;
+  const k=KEYS[e.code],p=e.code==='Enter'?panel('reset'):e.code==='Tab'&&!e.shiftKey?panel('select'):null;
+  if(cv&&e.code==='Enter'&&document.activeElement===document.body){if(on&&!e.repeat)cv.pressReset();return}
+  if(k){held.key[k]=on;push();e.preventDefault()}else if(p&&(document.activeElement===document.body||e.code==='Tab')){p.toggle(on);e.preventDefault()}
+}
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
+addEventListener('blur',()=>{held.key={};held.pad={};loose()});
+setInterval(()=>{                                          // Bluetooth controllers, where the browser offers them
+  let p;try{p=[...navigator.getGamepads()].find(Boolean)}catch{return}
+  if(!p){if(Object.values(held.pad).some(Boolean)){held.pad={};push()}return}
+  const b=i=>p.buttons[i]&&p.buttons[i].pressed,[x=0,y=0]=p.axes;
+  const n={up:b(12)||y<-.4,down:b(13)||y>.4,left:b(14)||x<-.4,right:b(15)||x>.4,fire:cv?b(0):b(0)||b(1)||b(2)||b(3)};
+  if(cv)Object.assign(n,{fire2:b(1),'k*':b(2),'k#':b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)});
+  if(cur.ctl==='paddle'&&Math.abs(x)>.12){pot+=x*.02;turn()}
+  if([...new Set([...Object.keys(n),...Object.keys(held.pad)])].some(k=>!!n[k]!==!!held.pad[k])){held.pad=n;push()}
+  if(!cv)for(const [i,s] of [[8,'select'],[9,'reset']])if(!!b(i)!==!!held[s]){held[s]=b(i);const q=panel(s);q&&q.toggle(!!b(i))}
+},8);
+$('pause').onclick=()=>setRun(!running);
+const mute=()=>{$('sound').textContent=S.mute?'Unmute':'Mute'};mute();$('sound').onclick=()=>{S.mute=!S.mute;keep();mute()};
+$('power').onclick=()=>{$('set').close();insert(cur)};
+
+/* ---------- setup ---------- */
+function seg(id,get,set){const el=$(id),draw=()=>{for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.v===get())};
+  el.onclick=e=>{const v=e.target.dataset.v;if(v&&v!==get()){set(v);draw()}};return draw}
+const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'auto',v=>tweak({tv:v})),
+  seg('blend',()=>S.blend,v=>{S.blend=v;keep()}),seg('skin',()=>S.skin,v=>{S.skin=v;keep();document.body.dataset.skin=v}),seg('hand',()=>S.hand,v=>{S.hand=v;keep();layout()}),
+  seg('bios',()=>S.bios,v=>{S.bios=v;keep();if(cv)insert(cur)})];
+function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
+$('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
+$('opts').onclick=()=>{draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
+
+/* ---------- the shelf: kept in this browser only (no account, no server) ---------- */
+const shelf=new Map(),srams=new Map(),CHUNK=180000;let cloud=null;
+const OLD_DB='duo2600';                                // the earlier shelf, left as it was
+function copyOld(d){return new Promise(done=>{try{const o=indexedDB.open(OLD_DB);
+  o.onupgradeneeded=()=>{try{o.transaction.abort()}catch{}};o.onerror=o.onblocked=()=>done();
+  o.onsuccess=()=>{const od=o.result;try{if(!od.objectStoreNames.contains('roms')){od.close();return done()}
+    const g=od.transaction('roms','readonly').objectStore('roms').getAll();
+    g.onsuccess=()=>{const t=d.transaction('roms','readwrite'),s=t.objectStore('roms');for(const r of g.result||[])if(!mdGone(r))s.put(r);t.oncomplete=t.onerror=t.onabort=()=>{od.close();done()}};
+    g.onerror=()=>{od.close();done()}}catch{od.close();done()}}}catch{done()}})}
+const idb=new Promise(r=>{try{let fresh=false;const q=indexedDB.open('duo2600_q7m2xk',1);q.onupgradeneeded=()=>{fresh=true;q.result.createObjectStore('roms',{keyPath:'id'})};q.onsuccess=async()=>{const d=q.result;if(fresh)await copyOld(d);r(d)};q.onerror=q.onblocked=()=>r(null)}catch{r(null)}});
+async function eraseMd(){                            // the cleared Genesis games, erased for good from both shelves, once
+  if(S.mdErased)return;
+  await new Promise(done=>{try{const o=indexedDB.open(OLD_DB);o.onupgradeneeded=()=>{try{o.transaction.abort()}catch{}};o.onerror=o.onblocked=()=>done();
+    o.onsuccess=()=>{const od=o.result;try{if(!od.objectStoreNames.contains('roms')){od.close();return done()}
+      const t=od.transaction('roms','readwrite'),c=t.objectStore('roms').openCursor();
+      c.onsuccess=()=>{const k=c.result;if(k){if(mdGone(k.value))k.delete();k.continue()}};
+      t.oncomplete=t.onerror=t.onabort=()=>{od.close();done()}}catch{od.close();done()}}}catch{done()}});
+  for(const r of await local('getAll'))if(mdGone(r))await local('delete',r.id);
+  S.mdErased=true;keep();
+}
+eraseMd();
+async function local(op,arg){const d=await idb;if(!d)return op==='getAll'?[]:null;return new Promise(r=>{try{const t=d.transaction('roms',op==='getAll'?'readonly':'readwrite').objectStore('roms'),q=arg===undefined?t[op]():t[op](arg);q.onsuccess=()=>r(q.result);q.onerror=()=>r(op==='getAll'?[]:null)}catch{r(op==='getAll'?[]:null)}})}
+async function store(rom,up=true){
+  if(rom.sys==='bios')ownBios=rom.data;shelf.set(rom.id,rom);
+  await local('put',{...rom});if(!cloud||!up)return;
+  const meta={name:rom.name,sys:rom.sys||'a26',ctl:rom.ctl||'stick',tv:rom.tv||'auto',six:!!rom.six,added:rom.added||0};
+  try{
+    if(rom.data.length<=CHUNK)await cloud.doc(rom.id).set({...meta,rom:tob64(rom.data)});
+    else{                                              // big cartridges go up in pieces, the index last, so a half-sent game is never listed
+      const ref=cloud.doc(rom.id),n=Math.ceil(rom.data.length/CHUNK);
+      for(let i=0;i<n;i++)await ref.collection('parts').doc(String(i)).set({b:tob64(rom.data.subarray(i*CHUNK,(i+1)*CHUNK))});
+      await ref.set({...meta,parts:n,size:rom.data.length});
+    }
+    rom.synced=true;if(rom.sys!=='sram')await local('put',{...rom});
+  }catch(e){if(e&&e.code==='quota_exceeded'&&$('lib').open)$('note').textContent='Your synced storage is full, so '+rom.name+' stays on this device only.'}
+}
+async function forget(id){const r=shelf.get(id);shelf.delete(id);await local('delete',id);
+  if(cloud){cloud.doc(id).delete().catch(()=>{});if(r&&r.data&&r.data.length>CHUNK)for(let i=0;i<Math.ceil(r.data.length/CHUNK);i++)cloud.doc(id).collection('parts').doc(String(i)).delete().catch(()=>{})}
+  if(cur.id===id)idle();drawShelf()}
+const TINT=['#c8401a','#1f6f78','#8a2f5a','#3b5ba8','#6f6a1c','#7a3fa0','#2c7a45'];
+function drawShelf(){
+  const q=$('find').value.trim().toLowerCase();
+  const list=[...shelf.values()].filter(r=>r.sys!=='bios'&&r.data).sort((a,b)=>a.name.localeCompare(b.name)).filter(r=>!q||r.name.toLowerCase().includes(q));
+  const groups=[['Atari 2600',list.filter(r=>(r.sys||'a26')==='a26'),'a26'],['ColecoVision',list.filter(r=>r.sys==='cv'),'cv']].filter(([,rs,k])=>rs.length&&(shelfFilt==='all'||shelfFilt===k));
+  if(!groups.length){const p=document.createElement('p');p.textContent=q?'No games match "'+$('find').value.trim()+'".':'No games for this console yet.';$('shelf').replaceChildren(p);return}
+  $('shelf').replaceChildren(...groups.map(([label,rs])=>{const sec=document.createElement('section'),h=document.createElement('h3'),ul=document.createElement('ul');h.textContent=label+' ('+rs.length+')';sec.append(h,ul);ul.append(...rs.map(r=>{
+    const li=document.createElement('li'),b=document.createElement('button');b.className='cart'+(r.id===cur.id?' now':'');b.textContent=r.name;const y=document.createElement('small');y.textContent=r.sys==='cv'?'ColecoVision':'Atari 2600';b.append(y);
+    b.style.background=TINT[[...r.name].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%TINT.length];
+    b.onclick=async()=>{if(await insert(r))$('lib').close();else $('note').textContent='That cartridge did not load.'};li.append(b);
+    {const x=document.createElement('button');x.className='rm';x.textContent='Remove';x.setAttribute('aria-label','Remove '+r.name);let sure=false;
+      x.onclick=()=>{if(sure)forget(r.id);else{sure=true;x.textContent='Tap again to remove';setTimeout(()=>{sure=false;x.textContent='Remove'},3000)}};li.append(x)}
+    return li}));return sec}));
+}
+let shelfFilt='all';const drawFilt=seg('shelfSys',()=>shelfFilt,v=>{shelfFilt=v;drawShelf()});
+$('find').addEventListener('input',drawShelf);
+$('games').onclick=()=>{$('note').textContent='';drawFilt();drawShelf();$('lib').showModal()};
+const PADDLE=/breakout|warlords|kaboom|night driver|circus|video olympics|casino|tac.?scan|demons to diamonds|steeplechase|street racer|party mix|bugs|blackjack|astroblast|canyon bomber|pong/i;
+function crc(a){let c=~0;for(const b of a){c^=b;for(let k=0;k<8;k++)c=c&1?c>>>1^0xedb88320:c>>>1}return ~c>>>0}
+function kind(name,d){                                   // which console is this file for?
+  if(d.length===8192&&(crc(d)===0x3aa93ef3||/bios|^coleco(vision)?\./i.test(name.split('/').pop())))return 'bios';
+  if(/\.a26$/i.test(name))return 'a26';if(/\.(col|cv)$/i.test(name))return 'cv';if(/\.(md|gen|smd)$/i.test(name))return 'md';
+  if(d.length>=0x400&&(/SEGA/.test(String.fromCharCode(...d.subarray(0x100,0x110)))||d[8]===0xaa&&d[9]===0xbb))return 'md';   // Genesis carts say SEGA at 100h; .smd dumps carry AA BB
+  return CV.hasHeader(d)||(d.length>65536&&CV.hasHeader(d,(Math.ceil(d.length/16384)-1)*16384))?'cv':'a26';   // Coleco carts open with AA 55 or 55 AA
+}
+async function unzip(buf){                                // reads the zip's own index, then inflates each entry
+  const d=new DataView(buf.buffer,buf.byteOffset,buf.byteLength),out=[];let e=buf.length-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;if(e<0)return out;
+  let p=d.getUint32(e+16,true);
+  for(let n=d.getUint16(e+10,true);n--&&d.getUint32(p,true)===0x02014b50;){
+    const how=d.getUint16(p+10,true),size=d.getUint32(p+20,true),full=d.getUint32(p+24,true),nl=d.getUint16(p+28,true),at=d.getUint32(p+42,true),name=new TextDecoder().decode(buf.subarray(p+46,p+46+nl));
+    p+=46+nl+d.getUint16(p+30,true)+d.getUint16(p+32,true);
+    if(!/\.(a26|bin|rom|col|cv|md|gen|smd)$/i.test(name)||/(^|\/)(\.|__MACOSX)/.test(name)||full>8389120)continue;
+    const s=at+30+d.getUint16(at+26,true)+d.getUint16(at+28,true),raw=buf.slice(s,s+size);
+    out.push([name,how===0?raw:new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())]);
+  }
+  return out;
+}
+$('file').onchange=async e=>{
+  const files=[...e.target.files];if(!files.length)return;$('note').textContent='Reading…';let ok=[],no=[],bios=false;
+  for(const f of files)try{
+    if(f.size>20e6)throw 0;
+    const buf=new Uint8Array(await f.arrayBuffer()),got=buf[0]===0x50&&buf[1]===0x4b&&buf[2]===3?await unzip(buf):/\.(a26|bin|rom|col|cv|md|gen|smd)$/i.test(f.name)||!/\.\w+$/.test(f.name)?[[f.name,buf]]:[];if(!got.length)no.push(f.name);
+    for(const [n,data] of got)try{
+      let sys=kind(n,data);if(sys==='md'||data.length<1024||data.length>({cv:1048576}[sys]||524288))throw 0;
+      if(sys==='bios'){await store({id:'coleco-bios',name:'ColecoVision BIOS',data,sys,ctl:'stick',tv:'auto',added:Date.now()});S.bios='own';keep();bios=true;continue}
+      if(sys==='cv')CV.createCartridge(data,CV.detectKind(data));else if(sys==='a26')await factory.createCartridge(data);
+      let h=2166136261;for(const b of data)h=Math.imul(h^b,16777619)>>>0;
+      const name=n.split('/').pop().replace(/\.[^.]+$/,'').replace(/\s*[([].*$/,'').replace(/_/g,' ').trim()||n;
+      const rom={id:'r'+h.toString(16)+'-'+data.length,name,data,sys,six:false,ctl:sys==='a26'&&PADDLE.test(name)?'paddle':'stick',tv:'auto',added:Date.now()};
+      await store(rom);ok.push(rom);
+    }catch{no.push(n)}
+  }catch{no.push(f.name)}
+  e.target.value='';drawShelf();
+  $('note').textContent=(bios?'Your ColecoVision BIOS is in place. ':'')+(ok.length?`Added ${ok.length===1?ok[0].name:ok.length+' games'}. `:'')+(no.length?`Could not read ${no.slice(0,3).join(', ')}${no.length>3?` and ${no.length-3} more`:''} as a game.`:'');
+  if(ok.length===1&&!no.length&&!bios&&await insert(ok[0]))$('lib').close();
+};
+const pulling=new Set();
+async function pull(c,r,v){                         // a big cartridge's pieces, fetched one at a time
+  if(pulling.has(r.id))return;pulling.add(r.id);
+  try{const data=new Uint8Array(v.size);for(let i=0;i<v.parts;i++){const s=await c.doc(r.id).collection('parts').doc(String(i)).get();if(!s.exists)return;data.set(unb64(String(s.data().b)),i*CHUNK)}
+    r.data=data;shelf.set(r.id,r);await local('put',r);if($('lib').open)drawShelf();restore()}catch{}finally{pulling.delete(r.id)}
+}
+let restored=false;function restore(){if(restored)return;const r=shelf.get(S.want);if(r&&r.data&&cur.id==='none'){restored=true;insert(r)}}
+function idle(){                                     // an empty slot: nothing runs until a game is chosen
+  loadNo++;board=cv=null;cur=NONE;dead=false;con.dataset.sys='a26';$('title').textContent=NONE.name;
+  screenSize(160,212);shown.fill(0xff000000);g.putImageData(img,0,0);layout();say(shelf.size?'Tap Choose a game to pick one':'Tap Choose a game, then Add game files',0);
+}
+/* ---------- backup and restore: one file holds every game, your BIOS and your settings ---------- */
+function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+$('backup').onclick=async()=>{
+  const rows=(await local('getAll')).filter(r=>r.data&&['a26','cv','bios'].includes(r.sys||'a26'));
+  const keepS={};for(const k of ['skin','hand','blend','mute','nudge','bios','last'])keepS[k]=S[k];
+  const out={app:'duo2600',version:1,made:new Date().toString(),settings:keepS,games:rows.map(r=>({id:r.id,name:r.name,sys:r.sys||'a26',ctl:r.ctl||'stick',tv:r.tv||'auto',added:r.added||0,data:tob64(r.data)}))};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='Duo2600 backup '+stamp()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const n=rows.filter(r=>r.sys!=='bios').length;$('bnote').textContent='Saved '+n+(n===1?' game':' games')+(rows.some(r=>r.sys==='bios')?' and your BIOS':'')+'. Keep the file somewhere safe, such as iCloud Drive.';
+};
+$('restoreFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;$('bnote').textContent='Reading…';
+  let o;try{o=JSON.parse(await f.text())}catch{$('bnote').textContent='That file is not a Duo 2600 backup.';return}
+  if(!o||o.app!=='duo2600'||!Array.isArray(o.games)){$('bnote').textContent='That file is not a Duo 2600 backup.';return}
+  let n=0,bad=0;
+  for(const g of o.games)try{
+    const sys=['a26','cv','bios'].includes(g.sys)?g.sys:null,data=unb64(String(g.data));if(!sys||data.length<1024)throw 0;
+    const rom={id:String(g.id),name:String(g.name||'Game'),data,sys,ctl:g.ctl==='paddle'?'paddle':'stick',tv:['ntsc','pal'].includes(g.tv)?g.tv:'auto',six:false,added:+g.added||Date.now()};
+    await store(rom);if(sys!=='bios')n++;
+  }catch{bad++}
+  const v=o.settings||{};
+  if(['walnut','black','avocado','silver'].includes(v.skin))S.skin=v.skin;if(['right','left'].includes(v.hand))S.hand=v.hand;if(['on','off'].includes(v.blend))S.blend=v.blend;
+  if(typeof v.mute==='boolean')S.mute=v.mute;if(typeof v.nudge==='number')S.nudge=Math.max(-90,Math.min(90,v.nudge));if(['own','free'].includes(v.bios))S.bios=v.bios;
+  keep();document.body.dataset.skin=S.skin;mute();$('nudge').value=S.nudge;layout();draws.forEach(d=>d());
+  $('bnote').textContent='Restored '+n+(n===1?' game':' games')+(bad?', and skipped '+bad+' that could not be read':'')+'.';
+  if(cur.id==='none'&&v.last){S.want=String(v.last);restored=false;restore()}
+};
+
+/* ---------- keep the shelf from being cleared, and work offline once installed ---------- */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+S.want=S.last;
+(async()=>{layout();idle();for(const r of await local('getAll')){if(mdGone(r)||r.sys==='md'||r.sys==='sram')continue;shelf.set(r.id,r);if(r.sys==='bios')ownBios=r.data}restore();if(cur.id==='none'&&shelf.size)say('Tap Choose a game to pick one',0)})();
+}
+</script>
+</body>
+</html>
