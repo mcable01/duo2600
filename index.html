@@ -67,7 +67,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 </style>
 <nav id="bar">
 <button id="games" aria-label="Choose a game"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 2h16v14h-3v4H6v-4H3z" fill="#f2641d"/><path d="M6 5h10v6H6z" fill="#fff4e2"/></svg><b id="title">Choose a game</b></button>
-<button id="pause">Pause</button><button id="sound">Mute</button><button id="opts">Setup</button>
+<button id="pause">Pause</button><button id="sound">Mute</button><button id="helpBtn" aria-label="How to play">?</button><button id="opts">Setup</button>
 </nav>
 <div id="sw">
 <button id="color">TV<small>Color</small></button><button id="dl">Left<small>B, easier</small></button><button id="dr">Right<small>B, easier</small></button>
@@ -126,6 +126,9 @@ dialog button,.add{min-height:44px;padding:0 16px;border-radius:10px;background:
 .add:focus-within{outline:3px solid #ffd27a}
 .add input{position:absolute;opacity:0;width:1px;height:1px}
 dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-select:text}
+#hcard{display:grid;gap:10px}#hcard p{color:var(--ink);font-size:17px;line-height:1.35}#hcard b{color:#ffd27a;font-weight:600}#hgame{font-weight:600}
+#hedit{width:100%;box-sizing:border-box;min-height:220px;padding:12px;border:0;border-radius:10px;background:#0f0b08;color:var(--ink);font:16px/1.4 Rubik,sans-serif;-webkit-user-select:text;user-select:text}
+#hman{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--btn);color:#fff;font-weight:600;text-decoration:none}#hman[hidden]{display:none}#hbtns button{min-height:44px}.hfoot{font-size:13px!important}
 #shelf{display:grid;gap:18px}
 #shelf h3{margin:0 0 10px;font:400 20px/1.1 Righteous,Rubik,sans-serif;color:var(--dim)}
 #shelf ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0;padding:0;list-style:none}
@@ -152,6 +155,14 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <div id="shelf"></div>
 <p id="note" role="status"></p>
 <p>Atari 2600: .a26 or .bin. ColecoVision: .col, .rom or .bin. Zip files work too. Use homebrew that its author gives away, or copies of cartridges you own. If a ColecoVision game misbehaves, you can also add your own 8 KB ColecoVision BIOS file here.</p>
+</div></dialog>
+<dialog id="help" aria-labelledby="h3"><div>
+<header><h2 id="h3">How to play</h2><button data-close>Done</button></header>
+<p id="hgame"></p>
+<div id="hcard"></div>
+<textarea id="hedit" rows="12" hidden aria-label="Your notes for this game"></textarea>
+<div class="row" id="hbtns"><a id="hman" target="_blank" rel="noopener">Full manual</a><span><button id="hreset" hidden>Use original</button> <button id="hedBtn">Edit</button><button id="hsave" hidden>Save</button></span></div>
+<p class="hfoot">Each line is "control — what it does". Edit keeps your own version for this game; Use original brings the built-in card back.</p>
 </div></dialog>
 <dialog id="set" aria-labelledby="h2"><div>
 <header><h2 id="h2">Setup</h2><button data-close>Done</button></header>
@@ -266,7 +277,7 @@ function insertColeco(rom){                         // same contract as the Atar
   board=null;cv=m;hz=m.clockHz;screenSize(W,H);
 }
 function screenSize(W,H){pic.width=W;pic.height=H;img=g.createImageData(W,H);shown=new Uint32Array(img.data.buffer);prev=null;fresh=null}
-const SAC=/front ?line|super action|rocky/i;   // games made for the Super Action controller
+const SAC=/front ?line|super action|rocky|^spy ?hunter|^star ?trek/i;   // games made for the Super Action controller
 const sac=r=>!!r&&r.sys==='cv'&&(r.ctl==='super'||(r.ctl!=='plain'&&SAC.test(r.name||'')));
 function started(rom,hint){
   cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';con.dataset.sac=sac(rom)?'on':'';padOpen=false;
@@ -398,6 +409,109 @@ const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'aut
 function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
 $('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
 $('opts').onclick=()=>{draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+const HELP=[   // [system, name pattern, card]; each line is "Control — what it does". Written from the original manuals, using this app's button names.
+['cv',/^front ?line/i,`Yellow — fire
+Orange — turn your gun clockwise (tap to turn one step)
+Purple — turn your gun counterclockwise
+Blue — throw a grenade, or get into or out of a blue tank
+Stick — move your soldier or tank
+Keypad — 1 one player, 2 two players; then 1 to 4 picks the skill (3 is like the arcade)`],
+['cv',/^spy ?hunter/i,`Yellow — machine gun
+Orange — oil slick
+Purple — smoke screen
+Blue — missiles
+Stick — steer your car
+* — pause
+Tip — drive into the back of the weapons van to pick up new weapons`],
+['cv',/^star ?trek/i,`First option screen — press 1 for the standard controller, or 2 if Super Action is on in Setup (it is by default for this game)
+Stick — turn the Enterprise (right turns clockwise)
+Fire R — phasers (standard controller)
+Photon torpedoes and warp — these have their own buttons; check the full manual for the layout
+Tip — fly into a starbase to refill shields, torpedoes and warp`],
+['cv',/^war ?games/i,`Stick — move the cross hairs
+1 to 6 — show defense sector maps A to F
+8 — the whole U.S. map
+* — satellite or sub patrol defense (press again to switch)
+# — scramble interceptor jets (press again for another jet)
+0 — anti-ballistic missiles
+Fire L — launch the defense you picked
+Fire R — switch to a different interceptor`],
+['cv',/^sub ?roc/i,`Stick — move your sight and dodge enemy fire
+Fire L or Fire R — fire: torpedoes at the lowest height, missiles higher up
+Keypad — 1 to 4 picks the game option, then each player picks a skill from 1 to 4
+* — pause, or replay the last option after a game
+# — back to the game options`],
+['cv',/^tarzan/i,`Fire L — punch (punch cage bars to free an ape)
+Fire R — leap; jumps into or out of water, and off vines
+Stick — run, swim and climb
+Any number — Tarzan's yell, which topples the idol
+* — pause
+# — drum music on or off
+Keypad — 1 to 4 picks the skill`],
+['cv',/^rocky/i,`Yellow — right punch to the head
+Orange — right punch to the body
+Purple — guard your head and body
+Blue — duck
+Stick — move around the ring
+Keypad — 1 to 4 play as Rocky, 5 to 8 as Clubber Lang, 9 two players, 0 demo
+* — pause`],
+['cv',/^bump ?'?n'? ?jump/i,`Fire L or Fire R — jump
+Stick — drive your car
+Tip — land on other cars to crush them, and jump over the water`],
+['cv',/^omega ?race/i,`Fire L — thrust
+Fire R — fire (tap again for up to three shots at once)
+Keypad — 1 to 8 and * choose the game options
+Note — the game was made for Coleco's roller controller, which this app doesn't have`],
+['a26',/^adventure/i,`Select — pick game 1, 2 or 3 (3 shuffles everything); Reset starts
+Fire — drop what you're carrying
+Left difficulty — B makes dragons pause before they bite; A doesn't
+Right difficulty — A makes dragons run from the sword`],
+['a26',/^raiders/i,`Note — this game needs two joysticks: the right one moves Indy and uses items, the left one picks and drops items. This app has one joystick, which works as the left one, so you can't walk Indy around yet.`],
+['a26',/^spy ?hunter/i,`Fire — machine gun and missiles
+Stick — steer; down slows you
+Note — the smoke screen and oil slick used a second joystick's button, which this app doesn't have`],
+['a26',/^video ?pinball/i,`Stick down, then Fire — pull the plunger and launch the ball
+Stick left and right — flippers
+Hold Fire and push the stick — nudge the table (too much and it tilts)`],
+['a26',/^dragster/i,`Fire — gas
+Stick left — clutch; let go to shift up a gear (four gears, no downshift)
+Reset or stick right — start a race
+Select — game 1 is straight ahead; game 2 lets you steer with up and down`],
+['a26',/^star ?raiders/i,`Note — this game needs Atari's keypad controller in the second port, which this app doesn't have. You can fly and fire with the joystick, but the views, map and hyperspace are on that keypad.`],
+];
+function helpFor(r){
+  if(!r||r.id==='none')return 'Load a game first, then press ? again.';
+  if(typeof r.help==='string'&&r.help.trim())return r.help;
+  const hit=HELP.find(([sy,re])=>sy===(r.sys||'a26')&&re.test(r.name||''));if(hit)return hit[2];
+  if(r.sys==='cv')return sac(r)?`Yellow, Orange, Purple, Blue — the four Super Action buttons; each game uses them differently, so check the full manual
+Stick — move
+Keypad — pick the game option on the first screen`:`Stick — move
+Fire L and Fire R — the two side buttons; many games use either one, some give each its own job
+Keypad — most Coleco games start on an option screen: 1 to 4 for one player at skill 1 to 4, 5 to 8 for two players
+* — pause in many games
+# — back to the options after a game`;
+  return (r.ctl==='paddle'?`Paddle — drag on the knob, or use a controller's stick
+Fire — the paddle's button`:`Stick — move
+Fire — the joystick's button`)+`
+Reset — start a game
+Select — pick a game number (shown on screen) before you press Reset
+Difficulty switches — A is harder, B easier; the left one is player 1`;
+}
+function drawHelp(){
+  const r=cur,t=helpFor(r),c=$('hcard');c.textContent='';
+  $('hgame').textContent=r.id==='none'?'':r.name+(r.sys==='cv'?' · ColecoVision':' · Atari 2600');
+  for(const line of t.split('\n')){if(!line.trim())continue;const row=document.createElement('p'),i=line.indexOf(' — ');
+    if(i>0){const b=document.createElement('b');b.textContent=line.slice(0,i);row.append(b,' '+line.slice(i+3))}else row.textContent=line;c.append(row)}
+  const q='"'+(r.name||'').replace(/^(The )?/,'').replace(/,? The$/,'')+'" '+(r.sys==='cv'?'ColecoVision':'Atari 2600')+' instruction manual';
+  $('hman').href='https://www.google.com/search?q='+encodeURIComponent(q);$('hman').hidden=r.id==='none';
+  $('hedBtn').hidden=r.id==='none';$('hreset').hidden=!(typeof r.help==='string'&&r.help.trim());
+  $('hedit').hidden=true;$('hsave').hidden=true;c.hidden=false;
+}
+$('helpBtn').onclick=()=>{drawHelp();$('help').showModal()};
+$('hedBtn').onclick=()=>{$('hedit').value=helpFor(cur);$('hedit').hidden=false;$('hcard').hidden=true;$('hsave').hidden=false;$('hedBtn').hidden=true;$('hedit').focus()};
+$('hsave').onclick=()=>{if(cur.id==='none')return;const v=$('hedit').value.slice(0,4000);const orig=(()=>{const h=cur.help;cur.help='';const o=helpFor(cur);cur.help=h;return o})();
+  cur.help=v.trim()&&v.trim()!==orig.trim()?v:'';store(cur);drawHelp()};
+$('hreset').onclick=()=>{if(cur.id==='none')return;cur.help='';store(cur);drawHelp()};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
 
@@ -426,7 +540,7 @@ async function local(op,arg){const d=await idb;if(!d)return op==='getAll'?[]:nul
 async function store(rom,up=true){
   if(rom.sys==='bios')ownBios=rom.data;shelf.set(rom.id,rom);
   await local('put',{...rom});if(!cloud||!up)return;
-  const meta={name:rom.name,sys:rom.sys||'a26',ctl:rom.ctl||'stick',tv:rom.tv||'auto',six:!!rom.six,added:rom.added||0};
+  const meta={name:rom.name,sys:rom.sys||'a26',ctl:rom.ctl||'stick',tv:rom.tv||'auto',six:!!rom.six,added:rom.added||0,help:typeof rom.help==='string'?rom.help:''};
   try{
     if(rom.data.length<=CHUNK)await cloud.doc(rom.id).set({...meta,rom:tob64(rom.data)});
     else{                                              // big cartridges go up in pieces, the index last, so a half-sent game is never listed
@@ -512,7 +626,7 @@ function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getF
 $('backup').onclick=async()=>{
   const rows=(await local('getAll')).filter(r=>r.data&&['a26','cv','bios'].includes(r.sys||'a26'));
   const keepS={};for(const k of ['skin','hand','blend','mute','nudge','bios','last'])keepS[k]=S[k];
-  const out={app:'duo2600',version:1,made:new Date().toString(),settings:keepS,games:rows.map(r=>({id:r.id,name:r.name,sys:r.sys||'a26',ctl:r.ctl||'stick',tv:r.tv||'auto',added:r.added||0,data:tob64(r.data)}))};
+  const out={app:'duo2600',version:1,made:new Date().toString(),settings:keepS,games:rows.map(r=>({id:r.id,name:r.name,sys:r.sys||'a26',ctl:r.ctl||'stick',tv:r.tv||'auto',added:r.added||0,help:r.help||'',data:tob64(r.data)}))};
   const url=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='Duo2600 backup '+stamp()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   const n=rows.filter(r=>r.sys!=='bios').length;$('bnote').textContent='Saved '+n+(n===1?' game':' games')+(rows.some(r=>r.sys==='bios')?' and your BIOS':'')+'. Keep the file somewhere safe, such as iCloud Drive.';
@@ -524,7 +638,7 @@ $('restoreFile').onchange=async e=>{
   let n=0,bad=0;
   for(const g of o.games)try{
     const sys=['a26','cv','bios'].includes(g.sys)?g.sys:null,data=unb64(String(g.data));if(!sys||data.length<1024)throw 0;
-    const rom={id:String(g.id),name:String(g.name||'Game'),data,sys,ctl:['paddle','super','plain'].includes(g.ctl)?g.ctl:'stick',tv:['ntsc','pal'].includes(g.tv)?g.tv:'auto',six:false,added:+g.added||Date.now()};
+    const rom={id:String(g.id),name:String(g.name||'Game'),data,sys,ctl:['paddle','super','plain'].includes(g.ctl)?g.ctl:'stick',help:typeof g.help==='string'?g.help.slice(0,4000):'',tv:['ntsc','pal'].includes(g.tv)?g.tv:'auto',six:false,added:+g.added||Date.now()};
     await store(rom);if(sys!=='bios')n++;
   }catch{bad++}
   const v=o.settings||{};
