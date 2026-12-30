@@ -90,12 +90,15 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 [data-sys=cv][data-l=tall] .cap{box-shadow:0 5px 0 var(--deep),0 5px 0 5px #17120e,0 0 0 5px #17120e}
 </style>
 <div id="stick" role="application" aria-label="Joystick. On a keyboard use the arrow keys."><div id="dish"><i data-d="up"></i><i data-d="right" style="transform:rotate(90deg)"></i><i data-d="down" style="transform:rotate(180deg)"></i><i data-d="left" style="transform:rotate(270deg)"></i><div id="ball"></div><div id="knob"></div></div></div>
-<div id="fires"><button id="fire"><span class="cap">Fire</span></button><button id="fire2"><span class="cap">Fire R</span></button></div>
+<div id="fires"><button id="fire"><span class="cap">Fire</span></button><button id="fire2"><span class="cap">Fire R</span></button><button id="fire3"><span class="cap">Purple</span></button><button id="fire4"><span class="cap">Blue</span></button></div>
 <style>
 #keys{grid-area:keys;display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px;touch-action:none}
 #keys button{min-height:0;border-radius:9px;background:linear-gradient(#e6e0d6,#b7afa3);color:#1b140e;font:400 22px/1 Righteous,Rubik,sans-serif;box-shadow:0 4px 0 #5f584f;touch-action:none;padding:0}
 #keys button.on{transform:translateY(3px);box-shadow:0 1px 0 #5f584f;background:#ffb27a}
 [data-sys=cv] #color,[data-sys=cv] #dl,[data-sys=cv] #dr,[data-sys=cv] #select,[data-sys=a26] #keysBtn,[data-sys=a26] #fire2{display:none}
+#fires>#fire3,#fires>#fire4{display:none}[data-sys=cv][data-sac=on] #fires>#fire3,[data-sys=cv][data-sac=on] #fires>#fire4{display:grid}
+#fire3 .cap{background:radial-gradient(circle at 40% 30%,#c9a3e8,#7d4bb0 46%,#4b2873)}#fire4 .cap{background:radial-gradient(circle at 40% 30%,#7fb4ff,#1f4fd1 46%,#132c7a)}[data-sac=on] #fire .cap{background:radial-gradient(circle at 40% 30%,#f6e07a,#c9a019 46%,#7d6208)}[data-sac=on] #fire2 .cap{background:radial-gradient(circle at 40% 30%,#ffbf7a,#e06b12 46%,#8a3d05)}
+[data-sac=on] #fires .cap{width:min(78cqw,86cqh,150px)}
 [data-sys=cv] #sw{grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
 [data-sys=cv][data-pad=in] #sw{grid-template-columns:minmax(0,220px)}[data-sys=cv][data-pad=in] #keysBtn{display:none}
 [data-sys=cv][data-pad=in] #keys{display:grid}
@@ -153,6 +156,7 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <dialog id="set" aria-labelledby="h2"><div>
 <header><h2 id="h2">Setup</h2><button data-close>Done</button></header>
 <div class="row" id="ctlRow"><span>Controller for this game</span><div class="seg" id="ctl"><button data-v="stick">Joystick</button><button data-v="paddle">Paddle</button></div></div>
+<div class="row" id="sacRow"><span>ColecoVision controller for this game</span><div class="seg" id="sac"><button data-v="plain">Standard</button><button data-v="super">Super Action</button></div></div>
 <div class="row"><span>TV standard for this game</span><div class="seg" id="std"><button data-v="auto">Auto</button><button data-v="ntsc">NTSC</button><button data-v="pal">PAL</button></div></div>
 <div class="row"><span>Color theme</span><div class="seg" id="skin"><button data-v="walnut">Walnut</button><button data-v="black">Black</button><button data-v="avocado">Avocado</button><button data-v="silver">Silver</button></div></div>
 <div class="row"><span>Smooth out sprite flicker</span><div class="seg" id="blend"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
@@ -262,9 +266,11 @@ function insertColeco(rom){                         // same contract as the Atar
   board=null;cv=m;hz=m.clockHz;screenSize(W,H);
 }
 function screenSize(W,H){pic.width=W;pic.height=H;img=g.createImageData(W,H);shown=new Uint32Array(img.data.buffer);prev=null;fresh=null}
+const SAC=/front ?line|super action|rocky/i;   // games made for the Super Action controller
+const sac=r=>!!r&&r.sys==='cv'&&(r.ctl==='super'||(r.ctl!=='plain'&&SAC.test(r.name||'')));
 function started(rom,hint){
-  cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';padOpen=false;
-  $('fire').firstChild.textContent=rom.sys==='cv'?'Fire L':'Fire';$('fire2').firstChild.textContent='Fire R';
+  cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';con.dataset.sac=sac(rom)?'on':'';padOpen=false;
+  $('fire').firstChild.textContent=sac(rom)?'Yellow':rom.sys==='cv'?'Fire L':'Fire';$('fire2').firstChild.textContent=sac(rom)?'Orange':'Fire R';
   $('msg').classList.remove('on');S.last=rom.id;keep();$('title').textContent=rom.name;$('stick').className=rom.ctl==='paddle'?'paddle':'';
   pot=.5;turn();layout();setRun(true);push();if(hint)say(hint);
 }
@@ -320,8 +326,9 @@ const held={touch:{},key:{},pad:{}};
 function push(){
   const on=d=>!!(held.touch[d]||held.key[d]||held.pad[d]);
   for(const i of document.querySelectorAll('#dish i'))i.classList.toggle('on',on(i.dataset.d));
-  for(const id of ['fire','fire2'])$(id).classList.toggle('on',on(id));
+  for(const id of ['fire','fire2','fire3','fire4'])$(id).classList.toggle('on',on(id));
   let keys=0;for(const b of $('keys').children){const p=on('k'+b.textContent);b.classList.toggle('on',p);if(p)keys|=CV.keyBit(b.textContent)}
+  if(on('fire3'))keys|=1<<12;if(on('fire4'))keys|=1<<13;   // Super Action purple and blue buttons ride on the keypad lines
   if(cv){const D=CV.Dir;cv.controllers.inputs[0].set('page',{dirs:(on('up')?D.Up:0)|(on('right')?D.Right:0)|(on('down')?D.Down:0)|(on('left')?D.Left:0),leftFire:on('fire'),rightFire:on('fire2'),keys});return}
   if(!board)return;const j=board.getJoystick0(),pd=cur.ctl==='paddle';
   j.getUp().toggle(!pd&&on('up'));j.getDown().toggle(!pd&&on('down'));j.getLeft().toggle(!pd&&on('left'));
@@ -349,7 +356,7 @@ function hold(el,down,up){let id=null;
   el.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;try{el.setPointerCapture(id)}catch{}buzz();down()});
   for(const n of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(n,e=>{if(e.pointerId===id){id=null;up()}})}
 hold($('fire'),()=>{held.touch.fire=true;push();if(/^Press/.test($('msg').textContent))$('msg').classList.remove('on')},()=>{held.touch.fire=false;push()});
-for(const id of ['fire2'])hold($(id),()=>{held.touch[id]=true;push()},()=>{held.touch[id]=false;push()});
+for(const id of ['fire2','fire3','fire4'])hold($(id),()=>{held.touch[id]=true;push()},()=>{held.touch[id]=false;push()});
 for(const k of '123456789*0#'){const b=document.createElement('button');b.textContent=k;$('keys').append(b);hold(b,()=>{held.touch['k'+k]=true;push()},()=>setTimeout(()=>{held.touch['k'+k]=false;push()},90))}
 hold($('keysBtn'),()=>{padOpen=!padOpen;layout()},()=>{});
 const panel=n=>board&&board.getControlPanel()[n==='select'?'getSelectSwitch':'getResetButton']();
@@ -359,7 +366,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());document.addEven
 const sw={color:false,dl:false,dr:false};             // color: true = black and white; dl/dr: true = A
 hold($('color'),()=>{sw.color=!sw.color;$('color').lastChild.textContent=sw.color?'B/W':'Color';board&&board.getControlPanel().getColorSwitch().toggle(sw.color)},()=>{});
 for(const [id,m] of [['dl','getDifficultySwitchP0'],['dr','getDifficultySwitchP1']])hold($(id),()=>{sw[id]=!sw[id];$(id).lastChild.textContent=sw[id]?'A, harder':'B, easier';board&&board.getControlPanel()[m]().toggle(!sw[id])},()=>{});
-const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Space:'fire',KeyX:'fire2',Minus:'k*',Equal:'k#'};for(let i=0;i<10;i++)KEYS['Digit'+i]=KEYS['Numpad'+i]='k'+i;
+const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Space:'fire',KeyX:'fire2',KeyC:'fire3',KeyV:'fire4',Minus:'k*',Equal:'k#'};for(let i=0;i<10;i++)KEYS['Digit'+i]=KEYS['Numpad'+i]='k'+i;
 function key(e,on){
   if(on&&document.querySelector('dialog[open]'))return;
   const k=KEYS[e.code],p=e.code==='Enter'?panel('reset'):e.code==='Tab'&&!e.shiftKey?panel('select'):null;
@@ -373,7 +380,7 @@ setInterval(()=>{                                          // Bluetooth controll
   if(!p){if(Object.values(held.pad).some(Boolean)){held.pad={};push()}return}
   const b=i=>p.buttons[i]&&p.buttons[i].pressed,[x=0,y=0]=p.axes;
   const n={up:b(12)||y<-.4,down:b(13)||y>.4,left:b(14)||x<-.4,right:b(15)||x>.4,fire:cv?b(0):b(0)||b(1)||b(2)||b(3)};
-  if(cv)Object.assign(n,{fire2:b(1),'k*':b(2),'k#':b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)});
+  if(cv)Object.assign(n,sac(cur)?{fire2:b(1),fire3:b(2),fire4:b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)}:{fire2:b(1),'k*':b(2),'k#':b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)});
   if(cur.ctl==='paddle'&&Math.abs(x)>.12){pot+=x*.02;turn()}
   if([...new Set([...Object.keys(n),...Object.keys(held.pad)])].some(k=>!!n[k]!==!!held.pad[k])){held.pad=n;push()}
   if(!cv)for(const [i,s] of [[8,'select'],[9,'reset']])if(!!b(i)!==!!held[s]){held[s]=b(i);const q=panel(s);q&&q.toggle(!!b(i))}
@@ -385,12 +392,12 @@ $('power').onclick=()=>{$('set').close();insert(cur)};
 /* ---------- setup ---------- */
 function seg(id,get,set){const el=$(id),draw=()=>{for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.v===get())};
   el.onclick=e=>{const v=e.target.dataset.v;if(v&&v!==get()){set(v);draw()}};return draw}
-const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'auto',v=>tweak({tv:v})),
+const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'auto',v=>tweak({tv:v})),seg('sac',()=>sac(cur)?'super':'plain',v=>tweak({ctl:v})),
   seg('blend',()=>S.blend,v=>{S.blend=v;keep()}),seg('skin',()=>S.skin,v=>{S.skin=v;keep();document.body.dataset.skin=v}),seg('hand',()=>S.hand,v=>{S.hand=v;keep();layout()}),
   seg('bios',()=>S.bios,v=>{S.bios=v;keep();if(cv)insert(cur)})];
 function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
 $('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
-$('opts').onclick=()=>{draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+$('opts').onclick=()=>{draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
 
@@ -497,7 +504,7 @@ async function pull(c,r,v){                         // a big cartridge's pieces,
 }
 let restored=false;function restore(){if(restored)return;const r=shelf.get(S.want);if(r&&r.data&&cur.id==='none'){restored=true;insert(r)}}
 function idle(){                                     // an empty slot: nothing runs until a game is chosen
-  loadNo++;board=cv=null;cur=NONE;dead=false;con.dataset.sys='a26';$('title').textContent=NONE.name;
+  loadNo++;board=cv=null;cur=NONE;dead=false;con.dataset.sys='a26';con.dataset.sac='';$('title').textContent=NONE.name;
   screenSize(160,212);shown.fill(0xff000000);g.putImageData(img,0,0);layout();say(shelf.size?'Tap Choose a game to pick one':'Tap Choose a game, then Add game files',0);
 }
 /* ---------- backup and restore: one file holds every game, your BIOS and your settings ---------- */
@@ -517,7 +524,7 @@ $('restoreFile').onchange=async e=>{
   let n=0,bad=0;
   for(const g of o.games)try{
     const sys=['a26','cv','bios'].includes(g.sys)?g.sys:null,data=unb64(String(g.data));if(!sys||data.length<1024)throw 0;
-    const rom={id:String(g.id),name:String(g.name||'Game'),data,sys,ctl:g.ctl==='paddle'?'paddle':'stick',tv:['ntsc','pal'].includes(g.tv)?g.tv:'auto',six:false,added:+g.added||Date.now()};
+    const rom={id:String(g.id),name:String(g.name||'Game'),data,sys,ctl:['paddle','super','plain'].includes(g.ctl)?g.ctl:'stick',tv:['ntsc','pal'].includes(g.tv)?g.tv:'auto',six:false,added:+g.added||Date.now()};
     await store(rom);if(sys!=='bios')n++;
   }catch{bad++}
   const v=o.settings||{};

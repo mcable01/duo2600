@@ -1128,7 +1128,7 @@ var CV = (() => {
   var Dir = { Up: 1, Right: 2, Down: 4, Left: 8 };
   var KEYPAD_KEYS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#"];
   var keyBit = (key) => 1 << KEYPAD_KEYS.indexOf(key);
-  var KEYPAD_CODES = [10, 13, 7, 12, 2, 3, 14, 5, 1, 11, 9, 6];
+  var KEYPAD_CODES = [10, 13, 7, 12, 2, 3, 14, 5, 1, 11, 9, 6, 8, 4]; // last two: Super Action purple and blue buttons
   var NO_KEY = 15;
   var FIRE = 64;
   var IDLE_LINES = 48;
