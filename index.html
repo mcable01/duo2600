@@ -142,6 +142,10 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 #mscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;border-radius:10px;background:#0f0b08}
 #mpages{display:grid;gap:10px}#mpages.two{grid-template-columns:1fr 1fr}
 .pg{background:#e9e4da;overflow:hidden}.pg canvas{display:block;width:100%;height:100%}
+#padBox{background:#0f0b0880;border-radius:12px;padding:0 12px}#padBox[hidden]{display:none}#padBox[open]{padding-bottom:12px}#padBox summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;list-style:none}#padBox summary::-webkit-details-marker{display:none}#padBox summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--dim)}#padBox[open] summary::after{content:"−"}
+#padBox .row{margin-top:12px}#padReset{margin-top:12px;width:100%}#padReset[hidden]{display:none}
+#padList{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px;margin-top:10px}#padList label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 8px;border-radius:10px;font-weight:600}
+#padList label.hit{background:var(--btn)}#padList select{min-height:40px;width:124px;padding:0 10px;border:0;border-radius:9px;background:#4a392d;color:var(--ink);font:500 16px Rubik,sans-serif}#padList .mine select{outline:2px solid #ffd27a}
 #shelf{display:grid;gap:18px}
 #shelf h3{margin:0 0 10px;font:400 20px/1.1 Righteous,Rubik,sans-serif;color:var(--dim)}
 #shelf ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0;padding:0;list-style:none}
@@ -149,7 +153,9 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 #shelf .cart{min-height:84px;border-radius:5px;padding:10px;text-align:left;font:400 18px/1.12 Righteous,Rubik,sans-serif;color:#fff;overflow-wrap:anywhere}
 #shelf .cart small{display:block;min-height:0;margin-top:6px;font:500 13px/1.2 Rubik,sans-serif;color:#fffd}
 #shelf .cart.now{outline:3px solid #ffd27a}
+#shelf .foot{display:flex;align-items:center;justify-content:space-between}#shelf .fav{min-width:44px;min-height:44px;padding:0;background:none;font-size:24px;line-height:1;color:var(--dim)}#shelf .fav[aria-pressed=true]{color:#ffd27a}#shelf .rm{padding:0 8px}
 #shelf .rm,#shelf li>small{min-height:44px;background:none;font-size:14px;font-weight:500;color:var(--dim);display:grid;place-items:center}
+#awnote:empty{display:none}
 .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 .seg{display:flex;background:#0f0b08;border-radius:12px;padding:4px}
 .seg button{background:none;padding:0 14px}.seg button[aria-pressed=true]{background:var(--btn)}
@@ -175,6 +181,13 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <div id="hcard"></div>
 <textarea id="hedit" rows="12" hidden aria-label="Your notes for this game"></textarea>
 <div class="row" id="hbtns"><a id="hman" target="_blank" rel="noopener">Full manual</a><span><button id="hreset" hidden>Use original</button> <button id="hedBtn">Edit</button><button id="hsave" hidden>Save</button></span></div>
+<details id="padBox"><summary>Controller buttons for this game</summary>
+<p id="padNote" role="status"></p>
+<div id="padList"></div>
+<div class="row"><span>Names on your buttons</span><div class="seg" id="labels"><button data-v="nin">B A Y X</button><button data-v="xb">A B X Y</button></div></div>
+<div class="row"><span>Swap A with B, and X with Y</span><div class="seg" id="swap"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+<button id="padReset">Put this game's buttons back</button>
+</details>
 <div class="row" id="mpickRow" hidden><label for="mpick">Manual for this game</label><select id="mpick"></select></div>
 <p class="hfoot">Each line is "control — what it does". Edit keeps your own version for this game; Use original brings the built-in card back.</p>
 </div></dialog>
@@ -196,6 +209,8 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <div class="row" id="biosRow"><span>ColecoVision startup ROM</span><div class="seg" id="bios"><button data-v="own">Yours</button><button data-v="free">Free one</button></div></div>
 <div class="row" id="backupRow"><span>Your games and settings</span><div class="seg"><button id="backup">Back up</button><label id="restoreBtn" class="restore">Restore<input id="restoreFile" type="file" accept=".json,application/json"></label></div></div>
 <p id="bnote" role="status"></p>
+<div class="row"><span>Keep the screen on while playing</span><div class="seg" id="awake"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+<p id="awnote" role="status"></p>
 <button id="power">Restart this cartridge</button>
 <div class="row"><span>Game manuals (PDF)</span><div class="mbtns"><label class="pick">Add ColecoVision<input id="mcv" type="file" multiple accept=".pdf,application/pdf"></label><label class="pick">Add Atari<input id="ma26" type="file" multiple accept=".pdf,application/pdf"></label><button id="mclear" hidden>Remove all</button></div></div>
 <p id="mnote" role="status"></p>
@@ -207,12 +222,18 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <script>
 {
 const $=id=>document.getElementById(id), con=$('con'), pic=$('pic'), g=pic.getContext('2d',{alpha:false});
+const PADKEYS=['0','1','2','3','4','5','6','7','8','9','10','11','ru','rd','rl','rr'];
+const ids=(a,n)=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'))].slice(0,n):[];
+function maps(o){const out={};if(o&&typeof o==='object')for(const [g,m] of Object.entries(o)){const r={};if(m&&typeof m==='object')for(const k of PADKEYS)if(typeof m[k]==='string'&&m[k].length<9)r[k]=m[k];if(Object.keys(r).length)out[g]=r}return out}
+function extrasIn(v){                                   // stars, recent games and controller setup, from a backup or your other devices
+  if(Array.isArray(v.fav))S.fav=ids(v.fav,500);if(Array.isArray(v.recent))S.recent=ids(v.recent,12);if(v.map&&typeof v.map==='object')S.map=maps(v.map);
+  if(['nin','xb'].includes(v.labels))S.labels=v.labels;if(['on','off'].includes(v.swap))S.swap=v.swap;if(['on','off'].includes(v.awake))S.awake=v.awake}
 const NONE={id:'none',name:'Choose a game',sys:'a26',ctl:'stick',data:null};   // nothing in the slot yet
 function unb64(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function tob64(a){let s='';for(let i=0;i<a.length;i+=4096)s+=String.fromCharCode(...a.subarray(i,i+4096));return btoa(s)}
 
 /* ---------- remembered settings (this browser only) ---------- */
-const S=Object.assign({last:'',mute:false,blend:'on',hand:'right',nudge:0,bios:'own',skin:'walnut'},(()=>{try{return JSON.parse(localStorage.duo2600)}catch{return {}}})());
+const S=Object.assign({last:'',mute:false,blend:'on',hand:'right',nudge:0,bios:'own',skin:'walnut',fav:[],recent:[],map:{},labels:'nin',swap:'off',awake:'on'},(()=>{try{return JSON.parse(localStorage.duo2600)}catch{return {}}})());
 const keep=()=>{try{localStorage.duo2600=JSON.stringify(S)}catch{}
 };
 function prefsIn(v){
@@ -309,7 +330,7 @@ function started(rom,hint){
   cur=rom;dead=false;con.dataset.sys=rom.sys==='cv'?'cv':'a26';con.dataset.sac=sac(rom)?'on':'';const du=dualFor(rom);con.dataset.dual=du?Object.keys(du.b).length:'';padOpen=false;
   $('fire').firstChild.textContent=sac(rom)?'Yellow':rom.sys==='cv'?'Fire L':'Fire';$('fire2').firstChild.textContent=sac(rom)?'Orange':'Fire R';$('fire3').firstChild.textContent='Purple';$('fire4').firstChild.textContent='Blue';
   if(du)for(const [id,[label]] of Object.entries(du.b))$(id).firstChild.textContent=label;
-  $('msg').classList.remove('on');S.last=rom.id;keep();$('title').textContent=rom.name;$('stick').className=rom.ctl==='paddle'?'paddle':'';
+  $('msg').classList.remove('on');S.last=rom.id;S.recent=[rom.id,...ids(S.recent,12).filter(x=>x!==rom.id)].slice(0,12);keep();$('title').textContent=rom.name;$('stick').className=rom.ctl==='paddle'?'paddle':'';
   pot=.5;turn();layout();setRun(true);push();if(hint)say(hint);
 }
 async function insert(rom){
@@ -362,6 +383,7 @@ requestAnimationFrame(frame);
 const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch{}};
 const held={touch:{},key:{},pad:{}};
 function push(){
+  lastPress=performance.now();
   const on=d=>!!(held.touch[d]||held.key[d]||held.pad[d]);
   for(const i of document.querySelectorAll('#dish i'))i.classList.toggle('on',on(i.dataset.d));
   for(const id of ['fire','fire2','fire3','fire4'])$(id).classList.toggle('on',on(id));
@@ -417,17 +439,50 @@ function key(e,on){
 }
 addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
 addEventListener('blur',()=>{held.key={};held.pad={};loose()});
+const MOVE={ru:'up',rd:'down',rl:'left',rr:'right'};
+function padDef(r){                                    // what each controller button does unless you change it; 0-3 are bottom, right, left, top
+  const m={8:'select',9:'reset',10:'-',11:'pause',...MOVE},n=r.name||'';
+  if(r.sys==='cv'){Object.assign(m,{0:'fire',1:'fire2',4:'k3',5:'k4',8:'k2',9:'k1'},sac(r)?{2:'fire3',3:'fire4',6:'k*',7:'k#'}:{2:'k*',3:'k#',6:'k5',7:'k6'});
+    if(sac(r)&&/^front ?line/i.test(n))Object.assign(m,{ru:'-',rd:'-',rl:'fire3',rr:'fire2'});return m}   // the right stick turns the gun
+  if(/^raiders/i.test(n)&&dualFor(r))return Object.assign(m,{0:'fire',1:'fire2',2:'fire3',3:'fire4',4:'fire2',5:'fire3',6:'fire4',7:'fire',ru:'-',rd:'-',rl:'fire2',rr:'fire3'});   // the right stick moves the item cursor
+  if(dualFor(r))return Object.assign(m,{0:'fire',1:'fire2',2:'fire',3:'fire2',4:'fire2',5:'fire',6:'fire2',7:'fire'});
+  for(const i of [0,1,2,3,4,5,6,7])m[i]='fire';return m}
+const padMap=r=>({...padDef(r),...(S.map[r.id]||{})});
+function padActs(r){                                   // every job a button can have in this game, by the name on screen
+  const du=dualFor(r),out=[];
+  if(r.sys==='cv')out.push(...(sac(r)?[['fire','Yellow'],['fire2','Orange'],['fire3','Purple'],['fire4','Blue']]:[['fire','Fire L'],['fire2','Fire R']]),...[...'1234567890*#'].map(k=>['k'+k,'Keypad '+k]));
+  else out.push(...(du?Object.entries(du.b).map(([id,[l]])=>[id,l]):[['fire','Fire']]),['select','Select'],['reset','Reset']);
+  return [...out,['up','Up'],['down','Down'],['left','Left'],['right','Right'],['pause','Pause'],['-','Nothing']]}
+const PADNAME={nin:['B','A','Y','X','L','R','L2','R2','Select','Start'],xb:['A','B','X','Y','LB','RB','LT','RT','View','Menu']},PADMORE={10:'Left stick click',11:'Right stick click',ru:'Right stick up',rd:'Right stick down',rl:'Right stick left',rr:'Right stick right'};
+let padOn=false,padWas=new Set(),lastPress=performance.now();
+function padRead(p){                                   // which controller buttons are down right now
+  const d=new Set(),sw=S.swap==='on'?{0:1,1:0,2:3,3:2}:{},[,,x=0,y=0]=p.axes;
+  for(let i=0;i<12;i++){const b=p.buttons[i];if(b&&(b.pressed||b.value>.5))d.add(String(sw[i]??i))}
+  if(y<-.5)d.add('ru');if(y>.5)d.add('rd');if(x<-.5)d.add('rl');if(x>.5)d.add('rr');return d}
 setInterval(()=>{                                          // Bluetooth controllers, where the browser offers them
   let p;try{p=[...navigator.getGamepads()].find(Boolean)}catch{return}
-  if(!p){if(Object.values(held.pad).some(Boolean)){held.pad={};push()}return}
-  const b=i=>p.buttons[i]&&p.buttons[i].pressed,[x=0,y=0]=p.axes;
-  const n={up:b(12)||y<-.4,down:b(13)||y>.4,left:b(14)||x<-.4,right:b(15)||x>.4,fire:cv||dualFor(cur)?b(0):b(0)||b(1)||b(2)||b(3)};
-  if(!cv&&dualFor(cur))Object.assign(n,{fire2:b(1)||b(4),fire3:b(2)||b(5),fire4:b(3)});
-  if(cv)Object.assign(n,sac(cur)?{fire2:b(1),fire3:b(2),fire4:b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)}:{fire2:b(1),'k*':b(2),'k#':b(3),k1:b(9),k2:b(8),k3:b(4),k4:b(5)});
-  if(cur.ctl==='paddle'&&Math.abs(x)>.12){pot+=x*.02;turn()}
-  if([...new Set([...Object.keys(n),...Object.keys(held.pad)])].some(k=>!!n[k]!==!!held.pad[k])){held.pad=n;push()}
-  if(!cv)for(const [i,s] of [[8,'select'],[9,'reset']])if(!!b(i)!==!!held[s]){held[s]=b(i);const q=panel(s);q&&q.toggle(!!b(i))}
+  if(!!p!==padOn){padOn=!!p;if($('help').open)padState()}
+  if(!p){padWas=new Set();for(const s of ['select','reset'])if(held.pad[s]){const q=panel(s);q&&q.toggle(false)}if(Object.values(held.pad).some(Boolean)){held.pad={};push()}return}
+  const d=padRead(p),b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),[x=0,y=0,x2=0]=p.axes,open=!!document.querySelector('dialog[open]');
+  if($('help').open)for(const el of $('padList').children)el.classList.toggle('hit',d.has(el.dataset.k));
+  const n={up:b(12)||y<-.4,down:b(13)||y>.4,left:b(14)||x<-.4,right:b(15)||x>.4},m=padMap(cur);
+  if(!open)for(const k of d){const a=m[k];if(a==='pause'){if(!padWas.has(k)&&cur.id!=='none')setRun(!running)}else if(a==='reset'&&cv){if(!padWas.has(k))cv.pressReset()}else if(a&&a!=='-')n[a]=true}
+  if(open)for(const k in n)n[k]=false;padWas=d;
+  if(cur.ctl==='paddle'&&!open){const t=Math.abs(x)>.12?x:Math.abs(x2)>.12&&m.rr==='right'?x2:b(14)?-.7:b(15)?.7:0;if(t){pot+=t*.02;turn();lastPress=performance.now()}}
+  if([...new Set([...Object.keys(n),...Object.keys(held.pad)])].some(k=>!!n[k]!==!!held.pad[k])){
+    if(!cv)for(const s of ['select','reset'])if(!!n[s]!==!!held.pad[s]){const q=panel(s);q&&q.toggle(!!n[s])}
+    if(n.fire&&/^Press/.test($('msg').textContent))$('msg').classList.remove('on');held.pad=n;push()}
 },8);
+/* ---------- keep the screen awake while you play, even when only the controller is touched ---------- */
+let lock=null,asking=false,lockNo='';
+async function stayAwake(){
+  const want=S.awake==='on'&&running&&!dead&&!!(board||cv)&&!document.hidden&&performance.now()-lastPress<600000;   // ten minutes untouched and the phone may sleep as usual
+  if(!want){if(lock){const l=lock;lock=null;l.release().catch(()=>{})}return}
+  if(lock||asking)return;if(!navigator.wakeLock){lockNo='none';return}
+  asking=true;try{const l=await navigator.wakeLock.request('screen');lock=l;lockNo='';l.addEventListener('release',()=>{if(lock===l)lock=null})}catch(e){lockNo=e&&e.name==='NotAllowedError'?'denied':'none'}finally{asking=false}
+}
+setInterval(stayAwake,3000);for(const e of ['pointerup','keydown'])addEventListener(e,()=>{lastPress=performance.now();stayAwake()},{capture:true,passive:true});document.addEventListener('visibilitychange',stayAwake);
+function awakeNote(){$('awnote').textContent=S.awake!=='on'?'':lock?'Working: the screen stays on while a game runs.':lockNo?'This app or browser does not allow it here. Turn up Auto-Lock in iPhone Settings, under Display & Brightness, for longer games.':cur.id==='none'?'Starts when you load a game.':''}
 $('pause').onclick=()=>setRun(!running);
 const mute=()=>{$('sound').textContent=S.mute?'Unmute':'Mute'};mute();$('sound').onclick=()=>{S.mute=!S.mute;keep();mute()};
 $('power').onclick=()=>{$('set').close();insert(cur)};
@@ -436,11 +491,11 @@ $('power').onclick=()=>{$('set').close();insert(cur)};
 function seg(id,get,set){const el=$(id),draw=()=>{for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.v===get())};
   el.onclick=e=>{const v=e.target.dataset.v;if(v&&v!==get()){set(v);draw()}};return draw}
 const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'auto',v=>tweak({tv:v})),seg('sac',()=>sac(cur)?'super':'plain',v=>tweak({ctl:v})),
-  seg('blend',()=>S.blend,v=>{S.blend=v;keep()}),seg('skin',()=>S.skin,v=>{S.skin=v;keep();document.body.dataset.skin=v}),seg('hand',()=>S.hand,v=>{S.hand=v;keep();layout()}),
+  seg('awake',()=>S.awake,v=>{S.awake=v;keep();stayAwake().then(awakeNote)}),seg('blend',()=>S.blend,v=>{S.blend=v;keep()}),seg('skin',()=>S.skin,v=>{S.skin=v;keep();document.body.dataset.skin=v}),seg('hand',()=>S.hand,v=>{S.hand=v;keep();layout()}),
   seg('bios',()=>S.bios,v=>{S.bios=v;keep();if(cv)insert(cur)})];
 function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
 $('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
-$('opts').onclick=()=>{manNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+$('opts').onclick=()=>{manNote();awakeNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
 const HELP=[   // [system, name pattern, card]; each line is "Control — what it does". Written from the original manuals, using this app's button names.
 ['cv',/^front ?line/i,`Yellow — fire
 Orange — turn your gun clockwise (tap to turn one step)
@@ -506,13 +561,11 @@ Right difficulty — A makes dragons run from the sword`],
 Stick — walk Indy; walk over things to pick them up
 Item ◀ and Item ▶ — move the cursor along your inventory strip
 Drop — drop the selected item
-Controller — A uses, B and X move the cursor (or the shoulder buttons), Y drops
 Note — on the real console these were two joysticks; the app plays both for you`],
 ['a26',/^spy ?hunter/i,`Guns — machine gun, and missiles once you have them
 Oil · Smoke — oil slick or smoke screen, once you pick them up
 Stick — steer; down slows you
-Tip — drive into the back of the weapons van to get new weapons
-Controller — A fires guns, B drops oil or smoke`],
+Tip — drive into the back of the weapons van to get new weapons`],
 ['a26',/^video ?pinball/i,`Stick down, then Fire — pull the plunger and launch the ball
 Stick left and right — flippers
 Hold Fire and push the stick — nudge the table (too much and it tilts)`],
@@ -539,6 +592,15 @@ Reset — start a game
 Select — pick a game number (shown on screen) before you press Reset
 Difficulty switches — A is harder, B easier; the left one is player 1`;
 }
+function padState(){$('padNote').textContent=padOn?'Press a button on your controller and its row lights up. If the wrong row lights, turn on the swap below.':'No controller seen yet. Press any button on it to wake it up.'}
+function drawPad(){
+  $('padBox').hidden=cur.id==='none';if(cur.id==='none')return;padState();const m=padMap(cur),d=padDef(cur),acts=padActs(cur);
+  $('padList').replaceChildren(...PADKEYS.map(k=>{const l=document.createElement('label'),n=document.createElement('span'),x=document.createElement('select');l.dataset.k=k;n.textContent=PADNAME[S.labels][k]||PADMORE[k];
+    for(const [v,t] of acts){const o=document.createElement('option');o.value=v;o.textContent=t;x.append(o)}x.value=m[k];if(x.selectedIndex<0)x.value=d[k];l.classList.toggle('mine',x.value!==d[k]);
+    x.onchange=()=>{const g={...(S.map[cur.id]||{})};if(x.value===d[k])delete g[k];else g[k]=x.value;S.map={...S.map};if(Object.keys(g).length)S.map[cur.id]=g;else delete S.map[cur.id];keep();l.classList.toggle('mine',x.value!==d[k]);$('padReset').hidden=!S.map[cur.id]};
+    l.append(n,x);return l}));$('padReset').hidden=!S.map[cur.id];drawLab();drawSwap()}
+const drawLab=seg('labels',()=>S.labels,v=>{S.labels=v;keep();drawPad()}),drawSwap=seg('swap',()=>S.swap,v=>{S.swap=v;keep()});
+$('padReset').onclick=()=>{S.map={...S.map};delete S.map[cur.id];keep();drawPad()};
 function drawHelp(){
   const r=cur,t=helpFor(r),c=$('hcard');c.textContent='';
   $('hgame').textContent=r.id==='none'?'':r.name+(r.sys==='cv'?' · ColecoVision':' · Atari 2600');
@@ -549,7 +611,7 @@ function drawHelp(){
   drawManRow();$('hedBtn').hidden=r.id==='none';$('hreset').hidden=!(typeof r.help==='string'&&r.help.trim());
   $('hedit').hidden=true;$('hsave').hidden=true;c.hidden=false;
 }
-$('helpBtn').onclick=()=>{drawHelp();$('help').showModal()};
+$('helpBtn').onclick=()=>{drawHelp();drawPad();$('padBox').open=padOn;$('help').showModal()};
 $('hedBtn').onclick=()=>{$('hedit').value=helpFor(cur);$('hedit').hidden=false;$('hcard').hidden=true;$('hsave').hidden=false;$('hedBtn').hidden=true;$('hedit').focus()};
 $('hsave').onclick=()=>{if(cur.id==='none')return;const v=$('hedit').value.slice(0,4000);const orig=(()=>{const h=cur.help;cur.help='';const o=helpFor(cur);cur.help=h;return o})();
   cur.help=v.trim()&&v.trim()!==orig.trim()?v:'';store(cur);drawHelp()};
@@ -593,22 +655,30 @@ async function store(rom,up=true){
     rom.synced=true;if(rom.sys!=='sram')await local('put',{...rom});
   }catch(e){if(e&&e.code==='quota_exceeded'&&$('lib').open)$('note').textContent='Your synced storage is full, so '+rom.name+' stays on this device only.'}
 }
-async function forget(id){const r=shelf.get(id);shelf.delete(id);await local('delete',id);
+async function forget(id){const r=shelf.get(id);shelf.delete(id);S.fav=S.fav.filter(x=>x!==id);S.recent=S.recent.filter(x=>x!==id);delete S.map[id];keep();await local('delete',id);
   if(cloud){cloud.doc(id).delete().catch(()=>{});if(r&&r.data&&r.data.length>CHUNK)for(let i=0;i<Math.ceil(r.data.length/CHUNK);i++)cloud.doc(id).collection('parts').doc(String(i)).delete().catch(()=>{})}
   if(cur.id===id)idle();drawShelf()}
 const TINT=['#c8401a','#1f6f78','#8a2f5a','#3b5ba8','#6f6a1c','#7a3fa0','#2c7a45'];
 function drawShelf(){
   const q=$('find').value.trim().toLowerCase();
   const list=[...shelf.values()].filter(r=>r.sys!=='bios'&&r.data).sort((a,b)=>a.name.localeCompare(b.name)).filter(r=>!q||r.name.toLowerCase().includes(q));
-  const groups=[['Atari 2600',list.filter(r=>(r.sys||'a26')==='a26'),'a26'],['ColecoVision',list.filter(r=>r.sys==='cv'),'cv']].filter(([,rs,k])=>rs.length&&(shelfFilt==='all'||shelfFilt===k));
+  const inFilt=r=>shelfFilt==='all'||(r.sys||'a26')===shelfFilt,star=new Set(S.fav),pickd=q?[]:ids(S.recent,12).map(id=>shelf.get(id)).filter(r=>r&&r.data&&r.sys!=='bios'&&inFilt(r)).slice(0,6);
+  const groups=[['Recently played',pickd,'recent'],['Favorites',list.filter(r=>star.has(r.id)&&inFilt(r)),'fav'],['Atari 2600',list.filter(r=>(r.sys||'a26')==='a26'),'a26'],['ColecoVision',list.filter(r=>r.sys==='cv'),'cv']].filter(([,rs,k])=>rs.length&&(k==='recent'||k==='fav'||shelfFilt==='all'||shelfFilt===k));
   if(!groups.length){const p=document.createElement('p');p.textContent=q?'No games match "'+$('find').value.trim()+'".':'No games for this console yet.';$('shelf').replaceChildren(p);return}
-  $('shelf').replaceChildren(...groups.map(([label,rs])=>{const sec=document.createElement('section'),h=document.createElement('h3'),ul=document.createElement('ul');h.textContent=label+' ('+rs.length+')';sec.append(h,ul);ul.append(...rs.map(r=>{
-    const li=document.createElement('li'),b=document.createElement('button');b.className='cart'+(r.id===cur.id?' now':'');b.textContent=r.name;const y=document.createElement('small');y.textContent=r.sys==='cv'?'ColecoVision':'Atari 2600';b.append(y);
+  $('shelf').replaceChildren(...groups.map(([label,rs,k])=>{const sec=document.createElement('section'),h=document.createElement('h3'),ul=document.createElement('ul');sec.dataset.k=k;h.textContent=label+(k==='recent'?'':' ('+rs.length+')');sec.append(h,ul);ul.append(...rs.map(r=>{
+    const li=document.createElement('li'),b=document.createElement('button');li.dataset.id=r.id;b.className='cart'+(r.id===cur.id?' now':'');b.textContent=r.name;const y=document.createElement('small');y.textContent=r.sys==='cv'?'ColecoVision':'Atari 2600';b.append(y);
     b.style.background=TINT[[...r.name].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%TINT.length];
     b.onclick=async()=>{if(await insert(r))$('lib').close();else $('note').textContent='That cartridge did not load.'};li.append(b);
-    {const x=document.createElement('button');x.className='rm';x.textContent='Remove';x.setAttribute('aria-label','Remove '+r.name);let sure=false;
-      x.onclick=()=>{if(sure)forget(r.id);else{sure=true;x.textContent='Tap again to remove';setTimeout(()=>{sure=false;x.textContent='Remove'},3000)}};li.append(x)}
-    return li}));return sec}));
+    const foot=document.createElement('div'),f=document.createElement('button'),on=star.has(r.id);foot.className='foot';f.className='fav';f.textContent=on?'★':'☆';f.setAttribute('aria-pressed',on);f.setAttribute('aria-label','Favorite: '+r.name);
+    f.onclick=()=>toggleFav(r.id,k);foot.append(f);
+    if(k==='a26'||k==='cv'){const x=document.createElement('button');x.className='rm';x.textContent='Remove';x.setAttribute('aria-label','Remove '+r.name);let sure=false;
+      x.onclick=()=>{if(sure)forget(r.id);else{sure=true;x.textContent='Tap again';setTimeout(()=>{sure=false;x.textContent='Remove'},3000)}};foot.append(x)}
+    li.append(foot);return li}));return sec}));
+}
+function toggleFav(id,k){                              // the list grows or shrinks above, so keep the tapped game where your finger is
+  const find=()=>[...document.querySelectorAll('#shelf section')].filter(x=>x.dataset.k===k).flatMap(x=>[...x.querySelectorAll('li')]).find(x=>x.dataset.id===id),a=find(),y=a?a.getBoundingClientRect().top:0;
+  S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):[...S.fav,id];keep();drawShelf();
+  const b=find();if(b){$('lib').scrollTop+=b.getBoundingClientRect().top-y;b.querySelector('.fav').focus({preventScroll:true})}
 }
 let shelfFilt='all';const drawFilt=seg('shelfSys',()=>shelfFilt,v=>{shelfFilt=v;drawShelf()});
 $('find').addEventListener('input',drawShelf);
@@ -751,7 +821,7 @@ function idle(){                                     // an empty slot: nothing r
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 $('backup').onclick=async()=>{
   const rows=(await local('getAll')).filter(r=>r.data&&['a26','cv','bios'].includes(r.sys||'a26'));
-  const keepS={};for(const k of ['skin','hand','blend','mute','nudge','bios','last','man'])keepS[k]=S[k];
+  const keepS={};for(const k of ['skin','hand','blend','mute','nudge','bios','last','man','fav','recent','map','labels','swap','awake'])keepS[k]=S[k];
   const out={app:'duo2600',version:1,made:new Date().toString(),settings:keepS,games:rows.map(r=>({id:r.id,name:r.name,sys:r.sys||'a26',ctl:r.ctl||'stick',tv:r.tv||'auto',added:r.added||0,help:r.help||'',data:tob64(r.data)}))};
   const url=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='Duo2600 backup '+stamp()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -769,7 +839,7 @@ $('restoreFile').onchange=async e=>{
   }catch{bad++}
   const v=o.settings||{};
   if(['walnut','black','avocado','silver'].includes(v.skin))S.skin=v.skin;if(['right','left'].includes(v.hand))S.hand=v.hand;if(['on','off'].includes(v.blend))S.blend=v.blend;
-  if(typeof v.mute==='boolean')S.mute=v.mute;if(typeof v.nudge==='number')S.nudge=Math.max(-90,Math.min(90,v.nudge));if(['own','free'].includes(v.bios))S.bios=v.bios;if(v.man&&typeof v.man==='object')S.man={...v.man};
+  if(typeof v.mute==='boolean')S.mute=v.mute;if(typeof v.nudge==='number')S.nudge=Math.max(-90,Math.min(90,v.nudge));if(['own','free'].includes(v.bios))S.bios=v.bios;if(v.man&&typeof v.man==='object')S.man={...v.man};extrasIn(v);
   keep();document.body.dataset.skin=S.skin;mute();$('nudge').value=S.nudge;layout();draws.forEach(d=>d());
   $('bnote').textContent='Restored '+n+(n===1?' game':' games')+(bad?', and skipped '+bad+' that could not be read':'')+'.';
   if(cur.id==='none'&&v.last){S.want=String(v.last);restored=false;restore()}
