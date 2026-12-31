@@ -138,6 +138,7 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 #manual>div{height:100%;box-sizing:border-box;padding:12px;gap:10px;display:flex;flex-direction:column}
 #manual h2{font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #manual header span{display:flex;gap:8px;flex:none}#manual header button:disabled{opacity:.4}
+#msave{background:var(--btn);color:#fff;min-height:48px;font-weight:600}#msave[hidden]{display:none}
 #mparts{align-self:start;max-width:100%;overflow-x:auto}#mparts[hidden]{display:none}#mstat:empty{display:none}
 #mscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;border-radius:10px;background:#0f0b08}
 #mpages{display:grid;gap:10px}#mpages.two{grid-template-columns:1fr 1fr}
@@ -212,7 +213,9 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <div class="row"><span>Keep the screen on while playing</span><div class="seg" id="awake"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
 <p id="awnote" role="status"></p>
 <button id="power">Restart this cartridge</button>
-<div class="row"><span>Game manuals (PDF)</span><div class="mbtns"><label class="pick">Add ColecoVision<input id="mcv" type="file" multiple accept=".pdf,application/pdf"></label><label class="pick">Add Atari<input id="ma26" type="file" multiple accept=".pdf,application/pdf"></label><button id="mclear" hidden>Remove all</button></div></div>
+<div class="row"><span>Game manuals (PDF)</span><div class="mbtns"><label class="pick">Add ColecoVision<input id="mcv" type="file" multiple accept=".pdf,application/pdf,.zip,application/zip"></label><label class="pick">Add Atari<input id="ma26" type="file" multiple accept=".pdf,application/pdf,.zip,application/zip"></label><button id="mclear" hidden>Remove all</button></div></div>
+<div class="row"><span>Back up or move your manuals (zip)</span><div class="mbtns"><button id="mback">Back up manuals</button><label class="pick">Restore manuals<input id="mrest" type="file" accept=".zip,application/zip"></label></div></div>
+<button id="msave" hidden></button>
 <p id="mnote" role="status"></p>
 <p>Keyboard: arrow keys, Space to fire, Enter for Reset, Tab for Select. On ColecoVision, X is the right fire button and the number keys, minus and equals are the keypad. Emulator cores: 6502.ts by Christian Speckner and ColecoVision by Monte Ohrt. Manual viewer: PDF.js by Mozilla (Apache 2.0). Startup ROM: ColecoJam BIOS. The emulator cores and startup ROM are MIT licensed. This page isn't connected with Atari or Coleco. Your games are kept only on this device: use Back up to save them to a file, and Restore to load that file here or on another device.</p>
 </div></dialog>
@@ -706,24 +709,96 @@ function manAuto(r,ks){
 const partsOf=(sys,key)=>[...mans.values()].filter(m=>m.sys===sys&&m.key===key).sort((a,b)=>a.part.localeCompare(b.part));
 const mansReady=(async()=>{try{const d=await mdb;if(!d)return;await new Promise(r=>{const c=d.transaction('pdf').objectStore('pdf').openCursor();c.onsuccess=()=>{const k=c.result;if(!k)return r();const {data,...m}=k.value;mans.set(m.id,m);k.continue()};c.onerror=()=>r()})}catch{}})();
 function manNote(){const v=[...mans.values()],n=x=>new Set(v.filter(m=>m.sys===x).map(m=>m.key)).size,mb=v.reduce((a,m)=>a+m.size,0)/1048576;
-  $('mnote').textContent=v.length?n('cv')+' ColecoVision and '+n('a26')+' Atari manuals on this device ('+(mb<10?mb.toFixed(1):Math.round(mb))+' MB).':'None yet. Pick all your PDFs at once; the app matches them to games by file name.';$('mclear').hidden=!v.length}
-async function addMans(e,sys){
-  const all=[...e.target.files];e.target.value='';if(!all.length)return;await mansReady;
-  const best=new Map();let bad=0,dup=0;                // when a manual comes in two versions, the smaller "_text" one wins
-  for(const f of all){if(!/\.pdf$/i.test(f.name)){bad++;continue}const m=manInfo(f.name,sys),o=best.get(m.id);if(o)dup++;if(!o||(m.text&&!o.m.text))best.set(m.id,{m,f})}
-  let ok=0,i=0,full=false;
-  for(const {m,f} of best.values()){
-    $('mnote').textContent='Saving '+(++i)+' of '+best.size+'…';
-    const had=mans.get(m.id);if(had&&had.text&&!m.text){dup++;continue}
-    try{const data=await f.arrayBuffer();if(!/%PDF/.test(String.fromCharCode(...new Uint8Array(data,0,Math.min(1024,data.byteLength)))))throw 0;
-      m.size=data.byteLength;await mdo('readwrite',st=>st.put({...m,data}));mans.set(m.id,m);ok++}
-    catch(x){if(x&&x.name==='QuotaExceededError'){full=true;break}bad++}
+  $('mnote').textContent=v.length?n('cv')+' ColecoVision and '+n('a26')+' Atari manuals on this device ('+(mb<10?mb.toFixed(1):Math.round(mb))+' MB).':'None yet. Pick all your PDFs at once; the app matches them to games by file name.';$('mclear').hidden=!v.length;$('mback').hidden=!v.length}
+let mbusy=false;
+async function saveMans(list,force){                   // list: [{m, read}]; read() gives the PDF's bytes, one at a time so a big set stays light
+  const out={ok:0,bad:0,dup:0,full:false};let i=0;
+  for(const {m,read} of list){
+    $('mnote').textContent='Saving '+(++i)+' of '+list.length+'…';
+    const had=mans.get(m.id);if(!force&&had&&had.text&&!m.text){out.dup++;continue}
+    try{const data=await read();if(!/%PDF/.test(String.fromCharCode(...new Uint8Array(data,0,Math.min(1024,data.byteLength)))))throw 0;
+      m.size=data.byteLength;await mdo('readwrite',st=>st.put({...m,data}));mans.set(m.id,m);out.ok++}
+    catch(x){if(x&&x.name==='QuotaExceededError'){out.full=true;break}out.bad++}
   }
-  manNote();const got=[...shelf.values()].filter(r=>r.data&&(r.sys||'a26')===sys),hit=got.filter(r=>manKey(r)).length;
-  $('mnote').textContent='Saved '+ok+(ok===1?' PDF':' PDFs')+(dup?', skipped '+dup+(dup===1?' duplicate':' duplicates'):'')+(bad?', and could not read '+bad:'')+'. '+hit+' of your '+got.length+(sys==='cv'?' ColecoVision':' Atari')+' games now have a manual. '+(full?'This device ran out of room for more. ':'')+$('mnote').textContent;
+  return out;
 }
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+const cover=sys=>{const got=[...shelf.values()].filter(r=>r.data&&(r.sys||'a26')===sys);return got.length?got.filter(r=>manKey(r)).length+' of your '+got.length+(sys==='cv'?' ColecoVision':' Atari')+' games now have a manual. ':''};
+async function addMans(e,sys){
+  const picked=[...e.target.files];e.target.value='';if(!picked.length||mbusy)return;mbusy=true;dropZip();await mansReady;
+  try{
+    const best=new Map(),all=[];let bad=0,dup=0;       // when a manual comes in two versions, the smaller "_text" one wins
+    for(const f of picked){if(!/\.zip$/i.test(f.name)){all.push({name:f.name,read:()=>f.arrayBuffer()});continue}
+      try{for(const z of await openZip(f))if(/\.pdf$/i.test(z.name))all.push(z)}catch{bad++}}
+    for(const f of all){if(!/\.pdf$/i.test(f.name)){bad++;continue}const m=manInfo(f.name,sys),o=best.get(m.id);if(o)dup++;if(!o||(m.text&&!o.m.text))best.set(m.id,{m,read:f.read})}
+    const r=await saveMans([...best.values()],false);bad+=r.bad;dup+=r.dup;manNote();
+    $('mnote').textContent='Saved '+pl(r.ok,'PDF')+(dup?', skipped '+pl(dup,'duplicate'):'')+(bad?', and could not read '+bad:'')+'. '+cover(sys)+(r.full?'This device ran out of room for more. ':'')+$('mnote').textContent;
+  }finally{mbusy=false}
+}
+/* ---------- manuals backup: a plain zip of the PDFs, plus a small list so they go back exactly as they were ---------- */
+const CRCT=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+const crc32=u=>{let c=0xffffffff;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xffffffff)>>>0};
+function zipper(){                                     // stored, not squeezed: PDFs are already compressed
+  const parts=[],dir=[],d=new Date(),t=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,day=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate();let at=0,n=0;
+  const head=(sig,len,f)=>{const b=new DataView(new ArrayBuffer(len));b.setUint32(0,sig,true);f(b);return new Uint8Array(b.buffer)};
+  return {add(name,u8){const nm=new TextEncoder().encode(name),crc=crc32(u8),common=(b,o)=>{b.setUint16(o,20,true);b.setUint16(o+2,0x800,true);b.setUint16(o+6,t,true);b.setUint16(o+8,day,true);b.setUint32(o+10,crc,true);b.setUint32(o+14,u8.length,true);b.setUint32(o+18,u8.length,true);b.setUint16(o+22,nm.length,true)};
+      if(at+u8.length>0xfffffff0)throw Error('big');const off=at;
+      parts.push(new Blob([head(0x04034b50,30,b=>common(b,4)),nm,u8]));at+=30+nm.length+u8.length;n++;
+      dir.push(head(0x02014b50,46,b=>{b.setUint16(4,20,true);common(b,6);b.setUint32(42,off,true)}),nm)},
+    end(){const size=dir.reduce((a,x)=>a+x.length,0);return new Blob([...parts,...dir,head(0x06054b50,22,b=>{b.setUint16(8,n,true);b.setUint16(10,n,true);b.setUint32(12,size,true);b.setUint32(16,at,true)})],{type:'application/zip'})}}
+}
+async function openZip(file){                            // reads the list at the end first, then each file only when it is needed
+  const from=Math.max(0,file.size-65557),tail=new Uint8Array(await file.slice(from).arrayBuffer()),tv=new DataView(tail.buffer);let e=tail.length-22;while(e>=0&&tv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('not a zip');const count=tv.getUint16(e+10,true),size=tv.getUint32(e+12,true),off=tv.getUint32(e+16,true);if(off===0xffffffff||off+size>file.size)throw Error('zip');
+  const c=new Uint8Array(await file.slice(off,off+size).arrayBuffer()),v=new DataView(c.buffer),out=[];let p=0;
+  for(let i=0;i<count&&p+46<=c.length;i++){
+    if(v.getUint32(p,true)!==0x02014b50)throw Error('zip');const how=v.getUint16(p+10,true),crc=v.getUint32(p+16,true),len=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),at=v.getUint32(p+42,true),name=new TextDecoder().decode(c.subarray(p+46,p+46+nl));
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);if(/\/$|(^|\/)(__MACOSX\/|\._)/.test(name))continue;   // folders, and the hidden extras a Mac adds
+    out.push({name,read:async()=>{const h=new DataView(await file.slice(at,at+30).arrayBuffer()),st=at+30+h.getUint16(26,true)+h.getUint16(28,true),raw=file.slice(st,st+len);
+      if(how!==0&&how!==8)throw Error('zip');const data=await(how?new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))):raw).arrayBuffer();
+      if(crc32(new Uint8Array(data))!==crc)throw Error('damaged');return data}});
+  }
+  return out;
+}
+let zipBlob=null,zipName='';const dropZip=()=>{zipBlob=null;$('msave').hidden=true};
+$('mback').onclick=async()=>{
+  if(mbusy)return;mbusy=true;dropZip();await mansReady;
+  try{const z=zipper(),files=[],used=new Set(),all=[...mans.values()];let i=0,bad=0;
+    for(const m of all){$('mnote').textContent='Packing '+(++i)+' of '+all.length+'…';
+      try{const row=await mdo('readonly',st=>st.get(m.id)),stem=(m.sys==='cv'?'ColecoVision/':'Atari 2600/')+(m.title+(m.part?' () '+m.part:'')).replace(/[\/\\:*?"<>|\x00-\x1f]/g,'-').replace(' () ',' (Manual) ')+(m.text?'_text':'');
+        let name=stem+'.pdf',k=2;while(used.has(name.toLowerCase()))name=stem.replace(/(_text)?$/,' '+k+++'$1')+'.pdf';
+        z.add(name,new Uint8Array(row.data));used.add(name.toLowerCase());files.push({file:name,sys:m.sys,title:m.title,part:m.part,text:!!m.text})}
+      catch(x){if(x&&x.message==='big')throw x;bad++}}
+    if(!files.length)throw Error('empty');
+    z.add('duo2600-manuals.json',new TextEncoder().encode(JSON.stringify({app:'duo2600-manuals',version:1,made:new Date().toString(),picks:S.man||{},files},null,1)));
+    const d=new Date(),q=n=>String(n).padStart(2,'0');zipBlob=z.end();zipName='Duo2600 manuals '+d.getFullYear()+'-'+q(d.getMonth()+1)+'-'+q(d.getDate())+'.zip';
+    $('msave').textContent='Save the zip ('+Math.max(1,Math.round(zipBlob.size/1048576))+' MB)';$('msave').hidden=false;
+    $('mnote').textContent='Packed '+pl(files.length,'PDF')+(bad?', but '+bad+' could not be read':'')+'. Tap Save the zip and keep it somewhere safe, such as iCloud Drive.';
+  }catch(x){dropZip();$('mnote').textContent=x&&x.message==='big'?'Your manuals are over 4 GB, which is too big for one zip.':'The backup could not be made. Close other apps and try again.'}finally{mbusy=false}
+};
+$('msave').onclick=async()=>{
+  const blob=zipBlob,name=zipName,done=()=>{$('mnote').textContent='Zip handed over as "'+name+'". Check that it reached the place you chose.'};if(!blob)return;
+  if(window.claude&&claude.use){                       // inside Claude, files are saved through the app
+    try{const dl=await claude.use('downloads');if(!dl){$('mnote').textContent='This view cannot save files. Open the page in a browser to save the zip.';return}await dl.save({filename:name,data:blob});done()}
+    catch(x){const c=x&&x.code;$('mnote').textContent=c==='declined'?'Not saved. Tap Save the zip to try again.':c==='rate_limited'?'A save is already open. Finish it, then try again.':c==='too_large'?'This zip is too big for this app to save. Open the page in a browser instead.':'This app could not save the file. Open the page in a browser to save it.'}return}
+  if(navigator.standalone&&navigator.canShare){        // opened from the Home Screen, iOS saves through its share sheet
+    const f=new File([blob],name,{type:'application/zip'});if(navigator.canShare({files:[f]}))try{await navigator.share({files:[f]});done();return}catch(x){if(x&&x.name==='AbortError'){$('mnote').textContent='Not saved. Tap Save the zip to try again.';return}}}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),600000);done();
+};
+$('mrest').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||mbusy)return;mbusy=true;dropZip();await mansReady;$('mnote').textContent='Reading…';
+  try{const z=await openZip(f),by=new Map(z.map(x=>[x.name,x])),idx=z.find(x=>/(^|\/)duo2600-manuals\.json$/.test(x.name));
+    if(!idx){$('mnote').textContent='This zip was not made by Back up manuals. To add a zip of your own PDFs, use Add ColecoVision or Add Atari.';return}
+    const o=JSON.parse(new TextDecoder().decode(await idx.read())),root=idx.name.replace(/duo2600-manuals\.json$/,'');if(o.app!=='duo2600-manuals'||!Array.isArray(o.files))throw 0;
+    const list=[];let lost=0;for(const x of o.files){const src=x&&by.get(root+x.file);if(!src||!['cv','a26'].includes(x.sys)){lost++;continue}
+      const title=String(x.title||'').slice(0,200),part=String(x.part||'').slice(0,120),key=flat(title);if(!key){lost++;continue}list.push({m:{id:x.sys+'|'+key+'|'+flat(part),sys:x.sys,key,base:baseOf(title),title,part,text:!!x.text},read:src.read})}
+    const r=await saveMans(list,true),bad=r.bad+lost;
+    if(o.picks&&typeof o.picks==='object'){S.man={...S.man};for(const [g,k] of Object.entries(o.picks))if(typeof k==='string'&&k.length<200)S.man[g]=k;keep()}
+    manNote();$('mnote').textContent='Restored '+pl(r.ok,'PDF')+(bad?', but '+bad+' could not be read':'')+'. '+cover('cv')+cover('a26')+(r.full?'This device ran out of room for the rest. ':'')+$('mnote').textContent;
+  }catch{manNote();$('mnote').textContent='That zip could not be read. It may be damaged or only partly downloaded.'}finally{mbusy=false}
+};
 $('mcv').onchange=e=>addMans(e,'cv');$('ma26').onchange=e=>addMans(e,'a26');
-{let sure=false;$('mclear').onclick=async()=>{const b=$('mclear');if(!sure){sure=true;b.textContent='Tap again to remove';setTimeout(()=>{sure=false;b.textContent='Remove all'},3000);return}
+{let sure=false;$('mclear').onclick=async()=>{const b=$('mclear');if(mbusy)return;dropZip();if(!sure){sure=true;b.textContent='Tap again to remove';setTimeout(()=>{sure=false;b.textContent='Remove all'},3000);return}
   try{await mdo('readwrite',st=>st.clear());mans.clear()}catch{}manNote()}}
 function drawManRow(){                                 // on the help card: the button's job, and a way to fix a wrong match
   const r=cur,sys=r.sys||'a26',key=manKey(r),mine=new Map();for(const m of mans.values())if(m.sys===sys)mine.set(m.key,m.title);
