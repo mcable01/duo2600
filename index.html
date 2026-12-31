@@ -67,7 +67,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 </style>
 <nav id="bar">
 <button id="games" aria-label="Choose a game"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 2h16v14h-3v4H6v-4H3z" fill="#f2641d"/><path d="M6 5h10v6H6z" fill="#fff4e2"/></svg><b id="title">Choose a game</b></button>
-<button id="pause">Pause</button><button id="sound">Mute</button><button id="helpBtn" aria-label="How to play">?</button><button id="opts">Setup</button>
+<button id="fullBtn" aria-pressed="false" aria-label="Hide on-screen controls"><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M7 1h12a6 6 0 0 1 6 6v5a5 5 0 0 1-9 3l-1-2h-4l-1 2a5 5 0 0 1-9-3V7a6 6 0 0 1 6-6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 5v5M5.5 7.5h5" stroke="currentColor" stroke-width="2"/><circle cx="18.5" cy="7.5" r="1.8" fill="currentColor"/></svg><span>Hide controls</span></button><button id="pause">Pause</button><button id="sound">Mute</button><button id="helpBtn" aria-label="How to play">?</button><button id="opts">Setup</button>
 </nav>
 <div id="sw">
 <button id="color">TV<small>Color</small></button><button id="dl">Left<small>B, easier</small></button><button id="dr">Right<small>B, easier</small></button>
@@ -106,6 +106,19 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #con[data-sys=cv][data-l=fold][data-hand=left]{grid-template-columns:.72fr 1fr 1.15fr}
 #con[data-sys=cv][data-l=wide][data-pad=in]{grid-template:"bar bar bar" 50px "stick tv fire" minmax(0,1fr) "keys tv fire" 240px "sw sw sw" 62px/minmax(130px,1fr) var(--tvw) minmax(130px,1fr)}
 #con[data-sys=cv][data-l=wide][data-pad=in][data-hand=left]{grid-template-areas:"bar bar bar" "stick tv fire" "stick tv keys" "sw sw sw"}
+/* Playing with a controller: the stick, buttons and switches step aside. The ColecoVision keypad stays, in the margin beside the picture or below it */
+[data-full=on] #stick,[data-full=on] #fires,[data-full=on] #sw{display:none}
+#con[data-full=on][data-sys][data-l][data-hand]{grid-template:"tv" minmax(0,1fr) "bar" 60px/minmax(0,1fr)}
+#con[data-full=on][data-sys=cv][data-l][data-hand]{grid-template:"tv" minmax(0,1fr) "bar" 60px "keys" min(calc(var(--deck) - 60px),44%)/minmax(0,1fr)}
+#con[data-full=on][data-sys][data-l=wide][data-hand][data-pad]{grid-template:"bar bar bar" 50px "keys tv ." minmax(0,1fr)/minmax(0,1fr) var(--tvw) minmax(0,1fr)}
+#con[data-full=on][data-sys=cv][data-l=wide][data-hand][data-pad]{grid-template-columns:minmax(98px,1fr) var(--tvw) minmax(0,1fr)}
+[data-full=on][data-l=wide] #tv{margin:4px 7px 8px}[data-full=on][data-l=wide] #bar{width:100%;max-width:max(var(--tvw),640px);box-sizing:border-box;justify-self:center;padding:3px 7px}
+[data-full=on] #keys{width:100%;max-width:460px;box-sizing:border-box;margin:auto;height:100%}
+[data-full=on][data-l=wide] #keys{grid-template-columns:repeat(2,minmax(0,1fr));max-width:128px;margin:0 0 0 auto;padding:4px 8px 12px 2px;gap:9px 6px}
+#bar>button:not(#games){flex:none}#bar #games{min-width:0}[data-l=wide] #bar #games{flex:0 1 360px}
+[data-full=on][data-l=wide] #keys button:nth-child(11){order:1}[data-full=on][data-l=wide] #keys button:nth-child(10){order:2}[data-full=on][data-l=wide] #keys button:nth-child(12){order:3}
+[data-l=tall]:not([data-gp=on]):not([data-full=on]) #fullBtn{display:none!important}
+#fullBtn{display:flex;align-items:center;gap:8px}#fullBtn svg{flex:none}[data-l=tall] #fullBtn span{display:none}
 /* Where the keypad has no room of its own, it takes over the joystick's place while it is open */
 [data-pad=open] #keys{display:grid}
 [data-pad=open][data-l=wide] #keys{grid-area:stick}[data-pad=open][data-l=wide][data-hand=left] #keys{grid-area:fire}
@@ -251,17 +264,18 @@ const mdGone=r=>r&&r.sys==='md'&&(r.added||0)<=S.mdCut;
 let msgT;function say(t,ms=4000){$('msg').firstChild.textContent=t;$('msg').classList.add('on');clearTimeout(msgT);if(ms)msgT=setTimeout(()=>$('msg').classList.remove('on'),ms)}
 
 /* ---------- layout ---------- */
-let padOpen=false;
+let padOpen=false,full=false;
 function layout(){
   const w=con.clientWidth,h=con.clientHeight;if(!w||!h)return;
   const l=w>h*1.1?'wide':w>=560&&h>=700?'fold':'tall';
   con.dataset.l=l;con.dataset.hand=S.hand;
   const cvOn=con.dataset.sys==='cv',asp=cvOn?1.45:4/3;                 // ColecoVision pixels are a little wider than square
-  con.dataset.pad=!cvOn?'':l==='fold'||(l==='wide'&&w>800&&h>500)?'in':padOpen?'open':'shut';$('keysBtn').textContent=padOpen?'Joystick':'Keypad';
+  con.dataset.full=full?'on':'';con.dataset.pad=!cvOn?'':full||l==='fold'||(l==='wide'&&w>800&&h>500)?'in':padOpen?'open':'shut';$('keysBtn').textContent=padOpen?'Joystick':'Keypad';
   $('keys').style.gridTemplateColumns='';
   // Open and upright, the inner screen is 951 points tall, so the fold sits about 475 above its bottom edge.
   con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,h*.56)+S.nudge))+'px');
-  if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((h-130)*asp+14,w-(w>800?340:264)))+'px');
+  if(l==='wide'&&full)con.style.setProperty('--tvw',Math.floor(Math.min((h-62)*asp+14,w-(cvOn?100:0)))+'px');
+  else if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((h-130)*asp+14,w-(w>800?340:264)))+'px');
   $('nudgeRow').hidden=l!=='fold';$('nudgeRow').style.display=l==='fold'?'':'none';
   const t=$('tv');t.style.height='';t.style.alignSelf='';
   const W=t.clientWidth,H=t.clientHeight,k=Math.min(W/asp,H);
@@ -425,6 +439,13 @@ function hold(el,down,up){let id=null;
 hold($('fire'),()=>{held.touch.fire=true;push();if(/^Press/.test($('msg').textContent))$('msg').classList.remove('on')},()=>{held.touch.fire=false;push()});
 for(const id of ['fire2','fire3','fire4'])hold($(id),()=>{held.touch[id]=true;push()},()=>{held.touch[id]=false;push()});
 for(const k of '123456789*0#'){const b=document.createElement('button');b.textContent=k;$('keys').append(b);hold(b,()=>{held.touch['k'+k]=true;push()},()=>setTimeout(()=>{held.touch['k'+k]=false;push()},90))}
+function setFull(on){                                  // hide or show the on-screen controls
+  full=on;held.touch={};loose();if(/^Controller/.test($('msg').textContent))$('msg').classList.remove('on');$('fullBtn').setAttribute('aria-pressed',on);$('fullBtn').setAttribute('aria-label',(on?'Show':'Hide')+' on-screen controls');$('fullBtn').lastElementChild.textContent=(on?'Show':'Hide')+' controls';relayout()}
+$('fullBtn').onclick=()=>{setFull(!full);S.full=full?'on':'off';keep();if(full&&!padOn&&matchMedia('(pointer:coarse)').matches)say('No controller seen yet. Press any button on it, or tap the controller icon to bring these back.')};
+let hinted=false;
+function padCame(on){con.dataset.gp=on?'on':'';                                  // your choice is remembered; if the controller drops out, the on-screen controls return
+  if(on){if(S.full==='on')setFull(true);else if(!S.full&&!hinted&&con.dataset.l==='wide'&&cur.id!=='none'){hinted=true;say('Controller connected. Tap Hide controls for a bigger picture.')}}
+  else if(full){setFull(false);say('Controller disconnected')}}
 hold($('keysBtn'),()=>{padOpen=!padOpen;layout()},()=>{});
 const panel=n=>board&&board.getControlPanel()[n==='select'?'getSelectSwitch':'getResetButton']();
 for(const n of ['select','reset'])hold($(n),()=>{if(cv){if(n==='reset')cv.pressReset();return}const p=panel(n);p&&p.toggle(true)},()=>setTimeout(()=>{const p=panel(n);p&&p.toggle(false)},50));
@@ -464,7 +485,7 @@ function padRead(p){                                   // which controller butto
   if(y<-.5)d.add('ru');if(y>.5)d.add('rd');if(x<-.5)d.add('rl');if(x>.5)d.add('rr');return d}
 setInterval(()=>{                                          // Bluetooth controllers, where the browser offers them
   let p;try{p=[...navigator.getGamepads()].find(Boolean)}catch{return}
-  if(!!p!==padOn){padOn=!!p;if($('help').open)padState()}
+  if(!!p!==padOn){padOn=!!p;padCame(padOn);if($('help').open)padState()}
   if(!p){padWas=new Set();for(const s of ['select','reset'])if(held.pad[s]){const q=panel(s);q&&q.toggle(false)}if(Object.values(held.pad).some(Boolean)){held.pad={};push()}return}
   const d=padRead(p),b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),[x=0,y=0,x2=0]=p.axes,open=!!document.querySelector('dialog[open]');
   if($('help').open)for(const el of $('padList').children)el.classList.toggle('hit',d.has(el.dataset.k));
