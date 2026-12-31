@@ -233,6 +233,7 @@ input[type=range]{width:min(260px,100%);height:44px;accent-color:var(--orange)}
 <button id="msave" hidden></button>
 <p id="mnote" role="status"></p>
 <p>Keyboard: arrow keys, Space to fire, Enter for Reset, Tab for Select. On ColecoVision, X is the right fire button and the number keys, minus and equals are the keypad. Emulator cores: 6502.ts by Christian Speckner and ColecoVision by Monte Ohrt. Manual viewer: PDF.js by Mozilla (Apache 2.0). Startup ROM: ColecoJam BIOS. The emulator cores and startup ROM are MIT licensed. This page isn't connected with Atari or Coleco. Your games are kept only on this device: use Back up to save them to a file, and Restore to load that file here or on another device.</p>
+<p id="about" class="hfoot"></p>
 </div></dialog>
 <script src="vcs-core.js"></script>
 <script src="coleco-core.js"></script>
@@ -287,13 +288,20 @@ function layout(){
 const ro=new ResizeObserver(layout);ro.observe(con);ro.observe($('tv'));
 /* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and never puts it back. Ask it to measure again, and until it does, reach down to the real edge of the screen */
 const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;let facing='',asked=false;
+const VERSION='Dec 31 b';
+/* What the page is really laid out in, against every clue to the true height: iOS may report the right window size while still laying the page out short */
+const ruler=document.createElement('div'),tallest=document.createElement('div');for(const [e,css] of [[ruler,'inset:0'],[tallest,'top:0;left:0;width:1px;height:100vh;height:100lvh']]){e.style.cssText='position:fixed;visibility:hidden;pointer-events:none;'+css;document.body.append(e)}
+const homeApp=()=>navigator.maxTouchPoints>1&&(navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches),seen={};
+let clues='';
 function shortBy(){
-  if(!navigator.standalone)return 0;const a=screen.width,b=screen.height,land=innerWidth>innerHeight,W=land?Math.max(a,b):Math.min(a,b),H=land?Math.min(a,b):Math.max(a,b),g=Math.round(H-innerHeight);
-  const now=(land?'l':'p')+a+'x'+b;if(now!==facing){facing=now;asked=false}
-  return Math.abs(innerWidth-W)<3&&g>15&&g<140?g:0}
-const reach=()=>{const g=shortBy();con.style.bottom=g?-g+'px':'';return g};
+  const w=ruler.offsetWidth,h=ruler.offsetHeight,a=screen.width,b=screen.height,scr=Math.abs(a-w)<3?b:Math.abs(b-w)<3?a:0,all=[innerHeight,outerHeight,tallest.offsetHeight,scr,seen[w]||0];
+  const now=w+(w>h?'l':'p');if(now!==facing){facing=now;asked=false}
+  const g=homeApp()?Math.max(0,...all.map(x=>Math.round(x-h)).filter(x=>x>15&&x<140)):0;
+  if(!g&&homeApp()){seen[w]=Math.max(seen[w]||0,h);seen[h]=Math.max(seen[h]||0,w)}   // a size seen whole once is the size to expect after the next turn
+  clues='page '+w+'×'+h+', window '+all[0]+', outer '+all[1]+', tallest '+all[2]+', screen '+a+'×'+b+', seen '+all[4]+', added '+g+(homeApp()?'':', in a browser');return g}
+const reach=()=>{const g=shortBy(),full=g?ruler.offsetHeight+g+'px':'';if(con.style.height!==full){con.style.height=full;con.style.bottom=g?'auto':'';document.documentElement.style.height=document.body.style.height=full}return g};
 function remeasure(){if(asked||!reach())return;asked=true;vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');setTimeout(()=>{vpMeta.content=vpText;setTimeout(()=>{reach();layout()},250)},60)}
-function relayout(){const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}reach();layout()};fix();for(const t of [150,400,900])setTimeout(fix,t);setTimeout(remeasure,600)}   // folding and turning settle in steps, so measure again once they finish
+function relayout(){const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}reach();layout()};fix();for(const t of [150,400,900,1600,2600])setTimeout(fix,t);setTimeout(remeasure,600)}   // folding and turning settle in steps, so measure again once they finish
 addEventListener('orientationchange',relayout);addEventListener('resize',relayout);if(window.visualViewport)visualViewport.addEventListener('resize',relayout);
 
 /* ---------- sound: the TIA's samples go through a small ring buffer ---------- */
@@ -529,7 +537,8 @@ const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'aut
   seg('bios',()=>S.bios,v=>{S.bios=v;keep();if(cv)insert(cur)})];
 function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
 $('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
-$('opts').onclick=()=>{manNote();awakeNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+addEventListener('pageshow',relayout);
+$('opts').onclick=()=>{reach();$('about').textContent='Version '+VERSION+' · '+clues;manNote();awakeNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
 const HELP=[   // [system, name pattern, card]; each line is "Control — what it does". Written from the original manuals, using this app's button names.
 ['cv',/^front ?line/i,`Yellow — fire
 Orange — turn your gun clockwise (tap to turn one step)
