@@ -129,11 +129,13 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 </div>
 </main>
 <style>
-dialog{border:0;margin:auto;padding:0;width:min(620px,calc(100% - 20px));max-height:calc(100% - 20px);border-radius:18px;background:#241a13;color:var(--ink);box-shadow:0 20px 60px #000a}
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+/* every window opens inside the area iOS leaves free of its clock, battery and Dynamic Island */
+dialog{border:0;position:fixed;inset:calc(var(--st) + 10px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px);margin:auto;padding:0;width:min(620px,calc(100% - var(--sl) - var(--sr) - 20px));max-height:calc(100% - var(--st) - var(--sb) - 20px);border-radius:18px;background:#241a13;color:var(--ink);box-shadow:0 20px 60px #000a}
 dialog::backdrop{background:#0b0705b8}
 dialog>div{padding:18px;display:grid;gap:16px}
 dialog h2{margin:0;font:400 28px/1.05 Righteous,Rubik,sans-serif}
-dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:2;margin:-18px -18px 0;padding:14px 18px 10px;background:#241a13}   /* Done stays in reach while you scroll */
 dialog button,.add{min-height:44px;padding:0 16px;border-radius:10px;background:#4a392d;font-weight:600}
 .add{display:grid;place-items:center;background:var(--btn);min-height:52px;cursor:pointer;color:#fff}
 .add:focus-within{outline:3px solid #ffd27a}
@@ -147,7 +149,7 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 .mbtns{display:flex;flex-wrap:wrap;gap:8px}
 #manual{position:fixed;width:auto;height:auto;max-width:1500px;max-height:none;margin:0 auto;inset:max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
 @media (pointer:coarse) and (orientation:landscape) and (min-width:860px) and (max-width:1000px){#manual{right:max(84px,env(safe-area-inset-right,0px))}}   /* unfolded and sideways, iOS floats its status pill over the right edge */
-#manual header{justify-content:flex-start}
+#manual header{justify-content:flex-start;position:static;margin:0;padding:0}
 #manual>div{height:100%;box-sizing:border-box;padding:12px;gap:10px;display:flex;flex-direction:column}
 #manual h2{font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #manual header span{display:flex;gap:8px;flex:none}#manual header button:disabled{opacity:.4}
@@ -266,7 +268,7 @@ let msgT;function say(t,ms=4000){$('msg').firstChild.textContent=t;$('msg').clas
 /* ---------- layout ---------- */
 let padOpen=false,full=false;
 function layout(){
-  const w=con.clientWidth,h=con.clientHeight;if(!w||!h)return;
+  const w=con.clientWidth,h=con.clientHeight;if(!w||!h)return;const cs=getComputedStyle(con),iw=w-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ih=h-parseFloat(cs.paddingBottom);
   const l=w>h*1.1?'wide':w>=560&&h>=700?'fold':'tall';
   con.dataset.l=l;con.dataset.hand=S.hand;
   const cvOn=con.dataset.sys==='cv',asp=cvOn?1.45:4/3;                 // ColecoVision pixels are a little wider than square
@@ -274,8 +276,8 @@ function layout(){
   $('keys').style.gridTemplateColumns='';
   // Open and upright, the inner screen is 951 points tall, so the fold sits about 475 above its bottom edge.
   con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,h*.56)+S.nudge))+'px');
-  if(l==='wide'&&full)con.style.setProperty('--tvw',Math.floor(Math.min((h-62)*asp+14,w-(cvOn?100:0)))+'px');
-  else if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((h-130)*asp+14,w-(w>800?340:264)))+'px');
+  if(l==='wide'&&full)con.style.setProperty('--tvw',Math.floor(Math.min((ih-62)*asp+14,iw-(cvOn?100:0)))+'px');
+  else if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((ih-130)*asp+14,iw-(w>800?340:264)))+'px');
   $('nudgeRow').hidden=l!=='fold';$('nudgeRow').style.display=l==='fold'?'':'none';
   const t=$('tv');t.style.height='';t.style.alignSelf='';
   const W=t.clientWidth,H=t.clientHeight,k=Math.min(W/asp,H);
