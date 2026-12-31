@@ -29,7 +29,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #con{position:fixed;inset:0;display:grid;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
  background:repeating-linear-gradient(91deg,#0000 0 9px,#3b1c0a2e 10px 11px,#0000 13px 27px,#ffbe7a14 28px 30px),repeating-linear-gradient(89.4deg,#40200c33 0 2px,#0000 3px 17px),linear-gradient(var(--wood1),var(--wood2))}
 #deck{display:contents}
-#con>*,#deck>*{transition:opacity .18s}#con.covered{background:var(--floor)}#con.covered>*,#con.covered #deck>*{opacity:0;transition:none}
+#con>*,#deck>*{transition:opacity .18s}#con.covered{background:var(--floor)}#con.covered::after{content:"One moment…";position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);font-weight:600;opacity:0;animation:wait .3s 1s forwards}@keyframes wait{to{opacity:.8}}#con.covered>*,#con.covered #deck>*{opacity:0;transition:none}
 #con[data-l=tall]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 52px "sw sw" 60px "stick fire" minmax(150px,.72fr)/1.15fr 1fr}
 #con[data-l=fold]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 60px "sw sw" 76px "stick fire" calc(var(--deck) - 136px)/1.1fr 1fr}
 #con[data-l=wide]{grid-template:"bar bar bar" 50px "stick tv fire" minmax(0,1fr) "sw sw sw" 62px/minmax(130px,1fr) var(--tvw) minmax(130px,1fr)}
@@ -287,32 +287,46 @@ function layout(){
   if(l==='wide'){t.style.height=Math.floor(k)+'px';t.style.alignSelf='center'}   // in landscape the black screen hugs the picture, so spare height shows as console, never as a black band
 }
 const ro=new ResizeObserver(()=>{if(!covered)layout()});ro.observe(con);ro.observe($('tv'));
-/* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and never puts it back. Ask it to measure again, and until it does, reach down to the real edge of the screen */
+/* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and draws nothing in the strip below it. Only iOS can put that right, so prompt it until it does */
 const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;
-const VERSION='Dec 31 c';
+const VERSION='Dec 31 d';
 /* What the page is really laid out in, against every clue to the true height: iOS may report the right window size while still laying the page out short */
 const ruler=document.createElement('div'),tallest=document.createElement('div');for(const [e,css] of [[ruler,'inset:0'],[tallest,'top:0;left:0;width:1px;height:100vh;height:100lvh']]){e.style.cssText='position:fixed;visibility:hidden;pointer-events:none;'+css;document.body.append(e)}
 const homeApp=()=>navigator.maxTouchPoints>1&&(navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches),seen={};
 let clues='',turnNote='';
 function shortBy(){
-  const w=ruler.offsetWidth,h=ruler.offsetHeight,a=screen.width,b=screen.height,scr=Math.abs(a-w)<3?b:Math.abs(b-w)<3?a:0,all=[innerHeight,outerHeight,tallest.offsetHeight,scr,seen[w]||0];
-  const g=homeApp()?Math.max(0,...all.map(x=>Math.round(x-h)).filter(x=>x>15&&x<140)):0;
-  clues='page '+w+'×'+h+', window '+all[0]+', outer '+all[1]+', tallest '+all[2]+', screen '+a+'×'+b+', seen '+all[4]+', added '+g+(homeApp()?turnNote:', in a browser');return g}
+  const w=ruler.offsetWidth,h=ruler.offsetHeight,a=screen.width,b=screen.height,scr=Math.abs(a-w)<3?b:Math.abs(b-w)<3?a:0,all=[innerHeight,outerHeight,tallest.offsetHeight,scr,seen[w]||0],trust=seen[w]?[seen[w]]:all;   // a size seen whole beats anything iOS says
+  const g=homeApp()?Math.max(0,...trust.map(x=>Math.round(x-h)).filter(x=>x>15&&x<140)):0;
+  clues='page '+w+'×'+h+', window '+all[0]+', outer '+all[1]+', tallest '+all[2]+', screen '+a+'×'+b+', seen '+all[4]+', short by '+g+(homeApp()?turnNote:', in a browser');return g}
 function remember(){const w=ruler.offsetWidth,h=ruler.offsetHeight;if(homeApp()&&!shortBy()){seen[w]=Math.max(seen[w]||0,h);seen[h]=Math.max(seen[h]||0,w)}}   // a size seen whole once is the size to expect after the next turn
-const reach=()=>{const g=shortBy(),full=g?ruler.offsetHeight+g+'px':'';if(con.style.height!==full){con.style.height=full;con.style.bottom=g?'auto':'';document.documentElement.style.height=document.body.style.height=full}return g};
-const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}reach();layout()};
+const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}layout()};
 let covered=false,lastW=ruler.offsetWidth;
+/* Ways to make iOS measure its window again. Each is quick; the one that worked last time goes first */
+const pause=ms=>new Promise(r=>setTimeout(r,ms)),tall=px=>{for(const e of [document.documentElement,document.body,con])e.style.height=px?px+'px':'';con.style.bottom=px?'auto':''};
+const PROMPTS=[
+  async full=>{tall(full);await pause(60);vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');await pause(60);vpMeta.content=vpText;await pause(120);tall(0)},
+  async()=>{vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');await pause(300);vpMeta.content=vpText},
+  async full=>{const h=document.documentElement;h.style.overflow=document.body.style.overflow='visible';tall(full+2);await pause(60);scrollTo(0,2);await pause(60);scrollTo(0,0);tall(0);h.style.overflow=document.body.style.overflow=''},
+  async full=>{vpMeta.content='width=device-width,height='+full+',initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';await pause(120);vpMeta.content=vpText}];
+let refused=0;
+async function whole(ms){                              // true once the page is full height and stays so
+  const t=performance.now();let good=0;while(performance.now()-t<ms){if(shortBy())good=0;else if(!good)good=performance.now();else if(performance.now()-good>160)return true;await pause(30)}return false}
 /* A turn or a fold: cover the console, let iOS finish trading sizes, then show it once, finished. The game waits underneath */
-function settle(expectTurn){
-  if(covered)return;covered=true;con.classList.add('covered');const t0=performance.now(),w0=lastW;let sig='',since=t0,askedAt=0,wasShort=false;
-  const step=()=>{
-    const now=performance.now(),cs=getComputedStyle(con),s=[ruler.offsetWidth,ruler.offsetHeight,cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft].join();if(s!==sig){sig=s;since=now}
-    const calm=now-since,waiting=expectTurn&&Math.abs(ruler.offsetWidth-w0)<4&&now-t0<700,short=shortBy();
-    if(short&&!askedAt&&calm>120&&!waiting){askedAt=now;wasShort=true;vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');setTimeout(()=>{vpMeta.content=vpText;since=performance.now()},50)}
-    if((calm<280||waiting||(askedAt&&now-askedAt<350))&&now-t0<2500){setTimeout(step,40);return}
-    vpMeta.content=vpText;fix();remember();lastW=ruler.offsetWidth;turnNote=', last turn '+Math.round(now-t0)+' ms'+(wasShort?short?', stretched':', iOS fixed it':', no gap');
-    requestAnimationFrame(()=>{fix();covered=false;con.classList.remove('covered')})};
-  step()}
+async function settle(expectTurn){
+  if(covered)return;covered=true;con.classList.add('covered');const t0=performance.now(),w0=lastW,since=()=>performance.now()-t0;let how='no gap';
+  try{
+    let sig='',at=t0;for(;;){
+      const cs=getComputedStyle(con),s=[ruler.offsetWidth,ruler.offsetHeight,cs.paddingTop,cs.paddingRight,cs.paddingBottom].join();if(s!==sig){sig=s;at=performance.now()}
+      const waiting=expectTurn&&Math.abs(ruler.offsetWidth-w0)<4&&since()<700;if((performance.now()-at>220&&!waiting)||since()>1500)break;await pause(30)}
+    if(shortBy()){
+      how='iOS would not fix it';while(since()<500)await pause(30);                          // prompts made during the turning animation are ignored
+      const order=[...PROMPTS.keys()].sort((x,y)=>(y===S.prompt)-(x===S.prompt)),limit=refused>1?1500:4500;let tries=0;
+      while(since()<limit){const n=order[tries++%order.length],full=ruler.offsetHeight+shortBy();await PROMPTS[n](full);if(await whole(450)){how='fixed by way '+(n+1)+', try '+tries;if(S.prompt!==n){S.prompt=n;keep()}break}}
+      refused=how[0]==='f'?0:refused+1;
+    }
+  }catch{}
+  vpMeta.content=vpText;tall(0);fix();remember();lastW=ruler.offsetWidth;turnNote=', last turn '+Math.round(since())+' ms, '+how;await pause(20);fix();covered=false;con.classList.remove('covered');
+}
 let laterT=[];
 function relayout(e){
   if(homeApp()){if(covered)return;const turn=!!e&&e.type==='orientationchange';if(turn||Math.abs(ruler.offsetWidth-lastW)>3){settle(turn);return}}
@@ -553,7 +567,7 @@ const draws=[seg('ctl',()=>cur.ctl,v=>tweak({ctl:v})),seg('std',()=>cur.tv||'aut
 function tweak(o){if(cur.id==='none')return;Object.assign(cur,o);store(cur);insert(cur)}
 $('nudge').value=S.nudge;$('nudge').oninput=e=>{S.nudge=+e.target.value;keep();layout()};
 addEventListener('pageshow',relayout);
-$('opts').onclick=()=>{reach();$('about').textContent='Version '+VERSION+' · '+clues;manNote();awakeNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
+$('opts').onclick=()=>{shortBy();$('about').textContent='Version '+VERSION+' · '+clues;manNote();awakeNote();draws.forEach(d=>d());$('ctlRow').style.display=cv?'none':'';$('sacRow').style.display=cv?'':'none';$('biosRow').style.display=cv&&ownBios?'':'none';$('set').showModal()};
 const HELP=[   // [system, name pattern, card]; each line is "Control — what it does". Written from the original manuals, using this app's button names.
 ['cv',/^front ?line/i,`Yellow — fire
 Orange — turn your gun clockwise (tap to turn one step)
