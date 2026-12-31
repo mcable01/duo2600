@@ -29,6 +29,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #con{position:fixed;inset:0;display:grid;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
  background:repeating-linear-gradient(91deg,#0000 0 9px,#3b1c0a2e 10px 11px,#0000 13px 27px,#ffbe7a14 28px 30px),repeating-linear-gradient(89.4deg,#40200c33 0 2px,#0000 3px 17px),linear-gradient(var(--wood1),var(--wood2))}
 #deck{display:contents}
+#con>*,#deck>*{transition:opacity .18s}#con.covered{background:var(--floor)}#con.covered>*,#con.covered #deck>*{opacity:0;transition:none}
 #con[data-l=tall]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 52px "sw sw" 60px "stick fire" minmax(150px,.72fr)/1.15fr 1fr}
 #con[data-l=fold]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 60px "sw sw" 76px "stick fire" calc(var(--deck) - 136px)/1.1fr 1fr}
 #con[data-l=wide]{grid-template:"bar bar bar" 50px "stick tv fire" minmax(0,1fr) "sw sw sw" 62px/minmax(130px,1fr) var(--tvw) minmax(130px,1fr)}
@@ -285,23 +286,37 @@ function layout(){
   pic.style.width=Math.floor(k*asp)+'px';pic.style.height=Math.floor(k)+'px';
   if(l==='wide'){t.style.height=Math.floor(k)+'px';t.style.alignSelf='center'}   // in landscape the black screen hugs the picture, so spare height shows as console, never as a black band
 }
-const ro=new ResizeObserver(layout);ro.observe(con);ro.observe($('tv'));
+const ro=new ResizeObserver(()=>{if(!covered)layout()});ro.observe(con);ro.observe($('tv'));
 /* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and never puts it back. Ask it to measure again, and until it does, reach down to the real edge of the screen */
-const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;let facing='',asked=false;
-const VERSION='Dec 31 b';
+const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;
+const VERSION='Dec 31 c';
 /* What the page is really laid out in, against every clue to the true height: iOS may report the right window size while still laying the page out short */
 const ruler=document.createElement('div'),tallest=document.createElement('div');for(const [e,css] of [[ruler,'inset:0'],[tallest,'top:0;left:0;width:1px;height:100vh;height:100lvh']]){e.style.cssText='position:fixed;visibility:hidden;pointer-events:none;'+css;document.body.append(e)}
 const homeApp=()=>navigator.maxTouchPoints>1&&(navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches),seen={};
-let clues='';
+let clues='',turnNote='';
 function shortBy(){
   const w=ruler.offsetWidth,h=ruler.offsetHeight,a=screen.width,b=screen.height,scr=Math.abs(a-w)<3?b:Math.abs(b-w)<3?a:0,all=[innerHeight,outerHeight,tallest.offsetHeight,scr,seen[w]||0];
-  const now=w+(w>h?'l':'p');if(now!==facing){facing=now;asked=false}
   const g=homeApp()?Math.max(0,...all.map(x=>Math.round(x-h)).filter(x=>x>15&&x<140)):0;
-  if(!g&&homeApp()){seen[w]=Math.max(seen[w]||0,h);seen[h]=Math.max(seen[h]||0,w)}   // a size seen whole once is the size to expect after the next turn
-  clues='page '+w+'×'+h+', window '+all[0]+', outer '+all[1]+', tallest '+all[2]+', screen '+a+'×'+b+', seen '+all[4]+', added '+g+(homeApp()?'':', in a browser');return g}
+  clues='page '+w+'×'+h+', window '+all[0]+', outer '+all[1]+', tallest '+all[2]+', screen '+a+'×'+b+', seen '+all[4]+', added '+g+(homeApp()?turnNote:', in a browser');return g}
+function remember(){const w=ruler.offsetWidth,h=ruler.offsetHeight;if(homeApp()&&!shortBy()){seen[w]=Math.max(seen[w]||0,h);seen[h]=Math.max(seen[h]||0,w)}}   // a size seen whole once is the size to expect after the next turn
 const reach=()=>{const g=shortBy(),full=g?ruler.offsetHeight+g+'px':'';if(con.style.height!==full){con.style.height=full;con.style.bottom=g?'auto':'';document.documentElement.style.height=document.body.style.height=full}return g};
-function remeasure(){if(asked||!reach())return;asked=true;vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');setTimeout(()=>{vpMeta.content=vpText;setTimeout(()=>{reach();layout()},250)},60)}
-function relayout(){const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}reach();layout()};fix();for(const t of [150,400,900,1600,2600])setTimeout(fix,t);setTimeout(remeasure,600)}   // folding and turning settle in steps, so measure again once they finish
+const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}reach();layout()};
+let covered=false,lastW=ruler.offsetWidth;
+/* A turn or a fold: cover the console, let iOS finish trading sizes, then show it once, finished. The game waits underneath */
+function settle(expectTurn){
+  if(covered)return;covered=true;con.classList.add('covered');const t0=performance.now(),w0=lastW;let sig='',since=t0,askedAt=0,wasShort=false;
+  const step=()=>{
+    const now=performance.now(),cs=getComputedStyle(con),s=[ruler.offsetWidth,ruler.offsetHeight,cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft].join();if(s!==sig){sig=s;since=now}
+    const calm=now-since,waiting=expectTurn&&Math.abs(ruler.offsetWidth-w0)<4&&now-t0<700,short=shortBy();
+    if(short&&!askedAt&&calm>120&&!waiting){askedAt=now;wasShort=true;vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');setTimeout(()=>{vpMeta.content=vpText;since=performance.now()},50)}
+    if((calm<280||waiting||(askedAt&&now-askedAt<350))&&now-t0<2500){setTimeout(step,40);return}
+    vpMeta.content=vpText;fix();remember();lastW=ruler.offsetWidth;turnNote=', last turn '+Math.round(now-t0)+' ms'+(wasShort?short?', stretched':', iOS fixed it':', no gap');
+    requestAnimationFrame(()=>{fix();covered=false;con.classList.remove('covered')})};
+  step()}
+let laterT=[];
+function relayout(e){
+  if(homeApp()){if(covered)return;const turn=!!e&&e.type==='orientationchange';if(turn||Math.abs(ruler.offsetWidth-lastW)>3){settle(turn);return}}
+  fix();laterT.forEach(clearTimeout);laterT=(homeApp()?[500,1500,3000]:[150,400,900]).map(t=>setTimeout(()=>{if(!covered){fix();if(t>=500)remember()}},t))}   // folding and turning settle in steps, so measure again once they finish
 addEventListener('orientationchange',relayout);addEventListener('resize',relayout);if(window.visualViewport)visualViewport.addEventListener('resize',relayout);
 
 /* ---------- sound: the TIA's samples go through a small ring buffer ---------- */
@@ -398,7 +413,7 @@ let was=0,owed=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-was)/1000);was=now;
-  if(!(board||cv)||dead||!running||document.hidden||document.querySelector('dialog[open]')){owed=0;return}
+  if(!(board||cv)||dead||!running||covered||document.hidden||document.querySelector('dialog[open]')){owed=0;return}
   for(const r of [60,120,50])if(Math.abs(dt*r-1)<.12)dt=1/r;      // steady steps on a steady display
   owed+=dt*hz;
   if(cv){while(owed>=CV.CYCLES_PER_LINE){cv.runLine();owed-=CV.CYCLES_PER_LINE}const c=cv.audio.takeSamples();if(wr-rd<9000)for(let i=0;i<c.length;i++)ring[wr++%RING]=c[i]*1.6}
