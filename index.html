@@ -275,7 +275,7 @@ function layout(){
   con.dataset.full=full?'on':'';con.dataset.pad=!cvOn?'':full||l==='fold'||(l==='wide'&&w>800&&h>500)?'in':padOpen?'open':'shut';$('keysBtn').textContent=padOpen?'Joystick':'Keypad';
   $('keys').style.gridTemplateColumns='';
   // Open and upright, the inner screen is 951 points tall, so the fold sits about 475 above its bottom edge.
-  con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,h*.56)+S.nudge))+'px');
+  con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,h*.56)-(h-ih)+S.nudge))+'px');
   if(l==='wide'&&full)con.style.setProperty('--tvw',Math.floor(Math.min((ih-62)*asp+14,iw-(cvOn?100:0)))+'px');
   else if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((ih-130)*asp+14,iw-(w>800?340:264)))+'px');
   $('nudgeRow').hidden=l!=='fold';$('nudgeRow').style.display=l==='fold'?'':'none';
@@ -285,7 +285,15 @@ function layout(){
   if(l==='wide'){t.style.height=Math.floor(k)+'px';t.style.alignSelf='center'}   // in landscape the black screen hugs the picture, so spare height shows as console, never as a black band
 }
 const ro=new ResizeObserver(layout);ro.observe(con);ro.observe($('tv'));
-function relayout(){const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}layout()};fix();for(const t of [150,400,900])setTimeout(fix,t)}   // folding and turning settle in steps, so measure again once they finish
+/* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and never puts it back. Ask it to measure again, and until it does, reach down to the real edge of the screen */
+const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;let facing='',asked=false;
+function shortBy(){
+  if(!navigator.standalone)return 0;const a=screen.width,b=screen.height,land=innerWidth>innerHeight,W=land?Math.max(a,b):Math.min(a,b),H=land?Math.min(a,b):Math.max(a,b),g=Math.round(H-innerHeight);
+  const now=(land?'l':'p')+a+'x'+b;if(now!==facing){facing=now;asked=false}
+  return Math.abs(innerWidth-W)<3&&g>15&&g<140?g:0}
+const reach=()=>{const g=shortBy();con.style.bottom=g?-g+'px':'';return g};
+function remeasure(){if(asked||!reach())return;asked=true;vpMeta.content=vpText.replace('viewport-fit=cover','viewport-fit=auto');setTimeout(()=>{vpMeta.content=vpText;setTimeout(()=>{reach();layout()},250)},60)}
+function relayout(){const fix=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch{}reach();layout()};fix();for(const t of [150,400,900])setTimeout(fix,t);setTimeout(remeasure,600)}   // folding and turning settle in steps, so measure again once they finish
 addEventListener('orientationchange',relayout);addEventListener('resize',relayout);if(window.visualViewport)visualViewport.addEventListener('resize',relayout);
 
 /* ---------- sound: the TIA's samples go through a small ring buffer ---------- */
@@ -947,7 +955,7 @@ $('restoreFile').onchange=async e=>{
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 S.want=S.last;
-(async()=>{layout();idle();for(const r of await local('getAll')){if(mdGone(r)||r.sys==='md'||r.sys==='sram')continue;shelf.set(r.id,r);if(r.sys==='bios')ownBios=r.data}restore();if(cur.id==='none'&&shelf.size)say('Tap Choose a game to pick one',0)})();
+(async()=>{relayout();idle();for(const r of await local('getAll')){if(mdGone(r)||r.sys==='md'||r.sys==='sram')continue;shelf.set(r.id,r);if(r.sys==='bios')ownBios=r.data}restore();if(cur.id==='none'&&shelf.size)say('Tap Choose a game to pick one',0)})();
 }
 </script>
 </body>
