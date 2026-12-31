@@ -29,6 +29,8 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #con{position:fixed;inset:0;display:grid;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
  background:repeating-linear-gradient(91deg,#0000 0 9px,#3b1c0a2e 10px 11px,#0000 13px 27px,#ffbe7a14 28px 30px),repeating-linear-gradient(89.4deg,#40200c33 0 2px,#0000 3px 17px),linear-gradient(var(--wood1),var(--wood2))}
 #deck{display:contents}
+/* iOS paints the strip below the page in one flat color, so let the grain fade into that color first */
+#con[data-strip=on]{padding-bottom:0}#con[data-strip=on]::before{content:"";position:absolute;inset:auto 0 0;height:min(38%,300px);background:linear-gradient(#0000,var(--floor));pointer-events:none}#con[data-strip=on]>#deck>*{position:relative}
 #con>*,#deck>*{transition:opacity .18s}#con.covered{background:var(--floor)}#con.covered::after{content:"One moment…";position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);font-weight:600;opacity:0;animation:wait .3s 1s forwards}@keyframes wait{to{opacity:.8}}#con.covered>*,#con.covered #deck>*{opacity:0;transition:none}
 #con[data-l=tall]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 52px "sw sw" 60px "stick fire" minmax(150px,.72fr)/1.15fr 1fr}
 #con[data-l=fold]{grid-template:"tv tv" minmax(0,1fr) "bar bar" 60px "sw sw" 76px "stick fire" calc(var(--deck) - 136px)/1.1fr 1fr}
@@ -100,6 +102,8 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 #fires>#fire3,#fires>#fire4{display:none}[data-dual='2'] #fires>#fire2,[data-dual='4'] #fires>button{display:grid!important}[data-dual='2'] #fires .cap,[data-dual='4'] #fires .cap{font-size:clamp(14px,min(13cqw,17cqh),26px)}[data-dual='4'] #fires .cap{width:min(78cqw,86cqh,150px)}[data-dual='4'] #fire3 .cap,[data-dual='4'] #fire4 .cap{background:radial-gradient(circle at 40% 30%,var(--hi),var(--mid) 46%,var(--lo))}[data-sys=cv][data-sac=on] #fires>#fire3,[data-sys=cv][data-sac=on] #fires>#fire4{display:grid}
 #fire3 .cap{background:radial-gradient(circle at 40% 30%,#c9a3e8,#7d4bb0 46%,#4b2873)}#fire4 .cap{background:radial-gradient(circle at 40% 30%,#7fb4ff,#1f4fd1 46%,#132c7a)}[data-sac=on] #fire .cap{background:radial-gradient(circle at 40% 30%,#f6e07a,#c9a019 46%,#7d6208)}[data-sac=on] #fire2 .cap{background:radial-gradient(circle at 40% 30%,#ffbf7a,#e06b12 46%,#8a3d05)}
 [data-sac=on] #fires .cap{width:min(78cqw,86cqh,150px)}
+/* four buttons on the unfolded, upright screen: slimmer rims, so the last one clears the edge */
+#con[data-l=fold][data-sac=on] #fires .cap,#con[data-l=fold][data-dual='4'] #fires .cap{width:min(78cqw,calc(100cqh - 17px),150px);box-shadow:0 5px 0 var(--deep),0 5px 0 5px #17120e,0 0 0 5px #17120e;margin-top:-5px}#con[data-l=fold][data-sac=on] #fires>.on .cap,#con[data-l=fold][data-dual='4'] #fires>.on .cap{transform:translateY(3px);box-shadow:0 2px 0 var(--deep),0 2px 0 5px #17120e,0 0 0 5px #17120e}
 [data-sys=cv] #sw{grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
 [data-sys=cv][data-pad=in] #sw{grid-template-columns:minmax(0,220px)}[data-sys=cv][data-pad=in] #keysBtn{display:none}
 [data-sys=cv][data-pad=in] #keys{display:grid}
@@ -270,14 +274,14 @@ let msgT;function say(t,ms=4000){$('msg').firstChild.textContent=t;$('msg').clas
 /* ---------- layout ---------- */
 let padOpen=false,full=false;
 function layout(){
-  const w=con.clientWidth,h=con.clientHeight;if(!w||!h)return;const cs=getComputedStyle(con),iw=w-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ih=h-parseFloat(cs.paddingBottom);
+  const w=con.clientWidth,h=con.clientHeight;if(!w||!h)return;const strip=shortBy();con.dataset.strip=strip?'on':'';const cs=getComputedStyle(con),iw=w-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ih=h-parseFloat(cs.paddingBottom);
   const l=w>h*1.1?'wide':w>=560&&h>=700?'fold':'tall';
   con.dataset.l=l;con.dataset.hand=S.hand;
   const cvOn=con.dataset.sys==='cv',asp=cvOn?1.45:4/3;                 // ColecoVision pixels are a little wider than square
   con.dataset.full=full?'on':'';con.dataset.pad=!cvOn?'':full||l==='fold'||(l==='wide'&&w>800&&h>500)?'in':padOpen?'open':'shut';$('keysBtn').textContent=padOpen?'Joystick':'Keypad';
   $('keys').style.gridTemplateColumns='';
   // Open and upright, the inner screen is 951 points tall, so the fold sits about 475 above its bottom edge.
-  con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,h*.56)-(h-ih)+S.nudge))+'px');
+  con.style.setProperty('--deck',Math.max(330,Math.min(h-240,Math.min(475,(h+strip)*.56)-(h-ih)-strip+S.nudge))+'px');
   if(l==='wide'&&full)con.style.setProperty('--tvw',Math.floor(Math.min((ih-62)*asp+14,iw-(cvOn?100:0)))+'px');
   else if(l==='wide')con.style.setProperty('--tvw',Math.floor(Math.min((ih-130)*asp+14,iw-(w>800?340:264)))+'px');
   $('nudgeRow').hidden=l!=='fold';$('nudgeRow').style.display=l==='fold'?'':'none';
@@ -289,7 +293,7 @@ function layout(){
 const ro=new ResizeObserver(()=>{if(!covered)layout()});ro.observe(con);ro.observe($('tv'));
 /* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and draws nothing in the strip below it. Only iOS can put that right, so prompt it until it does */
 const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;
-const VERSION='Dec 31 e';
+const VERSION='Dec 31 f';
 /* What the page is really laid out in, against every clue to the true height: iOS may report the right window size while still laying the page out short */
 const ruler=document.createElement('div'),tallest=document.createElement('div');for(const [e,css] of [[ruler,'inset:0'],[tallest,'top:0;left:0;width:1px;height:100vh;height:100lvh']]){e.style.cssText='position:fixed;visibility:hidden;pointer-events:none;'+css;document.body.append(e)}
 const homeApp=()=>navigator.maxTouchPoints>1&&(navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches),seen={};
@@ -318,7 +322,8 @@ async function settle(expectTurn){
     let sig='',at=t0;for(;;){
       const cs=getComputedStyle(con),s=[ruler.offsetWidth,ruler.offsetHeight,cs.paddingTop,cs.paddingRight,cs.paddingBottom].join();if(s!==sig){sig=s;at=performance.now()}
       const waiting=expectTurn&&Math.abs(ruler.offsetWidth-w0)<4&&since()<700;if((performance.now()-at>220&&!waiting)||since()>1500)break;await pause(30)}
-    if(shortBy()){
+    if(shortBy()&&ruler.offsetWidth<ruler.offsetHeight)how='upright, fitted above the strip';   // iOS never corrects this one, so do not wait for it
+    else if(shortBy()){
       how='iOS would not fix it';while(since()<500)await pause(30);                          // prompts made during the turning animation are ignored
       const order=[...PROMPTS.keys()].sort((x,y)=>(y===S.prompt)-(x===S.prompt)),limit=refused>1?1500:4500;let tries=0;
       while(since()<limit){const n=order[tries++%order.length],full=ruler.offsetHeight+shortBy();await PROMPTS[n](full);if(await whole(450)){how='fixed by way '+(n+1)+', try '+tries;if(S.prompt!==n){S.prompt=n;keep()}break}}
