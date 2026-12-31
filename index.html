@@ -132,7 +132,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 <style>
 :root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
 /* every window opens inside the area iOS leaves free of its clock, battery and Dynamic Island */
-dialog{border:0;position:fixed;inset:calc(var(--st) + 10px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px);margin:auto;padding:0;width:min(620px,calc(100% - var(--sl) - var(--sr) - 20px));max-height:calc(100% - var(--st) - var(--sb) - 20px);border-radius:18px;background:#241a13;color:var(--ink);box-shadow:0 20px 60px #000a}
+dialog{border:0;overflow:hidden auto;position:fixed;inset:calc(var(--st) + 10px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px);margin:auto;padding:0;width:min(620px,calc(100% - var(--sl) - var(--sr) - 20px));max-height:calc(100% - var(--st) - var(--sb) - 20px);border-radius:18px;background:#241a13;color:var(--ink);box-shadow:0 20px 60px #000a}
 dialog::backdrop{background:#0b0705b8}
 dialog>div{padding:18px;display:grid;gap:16px}
 dialog h2{margin:0;font:400 28px/1.05 Righteous,Rubik,sans-serif}
@@ -146,7 +146,7 @@ dialog p{margin:0;color:var(--dim);font-size:15px;-webkit-user-select:text;user-
 #hedit{width:100%;box-sizing:border-box;min-height:220px;padding:12px;border:0;border-radius:10px;background:#0f0b08;color:var(--ink);font:16px/1.4 Rubik,sans-serif;-webkit-user-select:text;user-select:text}
 #hman{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--btn);color:#fff;font-weight:600;text-decoration:none}#hman[hidden]{display:none}#hbtns button{min-height:44px}.hfoot{font-size:13px!important}
 #mpickRow select{min-height:44px;max-width:100%;padding:0 12px;border:0;border-radius:10px;background:#0f0b08;color:var(--ink);font:500 16px Rubik,sans-serif}#mpickRow[hidden]{display:none}
-.pick{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:#4a392d;font-weight:600;cursor:pointer;position:relative}.pick:focus-within{outline:3px solid #ffd27a}.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:#4a392d;font-weight:600;cursor:pointer;position:relative}.pick:focus-within{outline:3px solid #ffd27a}.pick input{position:absolute;left:0;top:0;opacity:0;width:1px;height:1px;overflow:hidden}
 .mbtns{display:flex;flex-wrap:wrap;gap:8px}
 #manual{position:fixed;width:auto;height:auto;max-width:1500px;max-height:none;margin:0 auto;inset:max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
 @media (pointer:coarse) and (orientation:landscape) and (min-width:860px) and (max-width:1000px){#manual{right:max(84px,env(safe-area-inset-right,0px))}}   /* unfolded and sideways, iOS floats its status pill over the right edge */
@@ -289,7 +289,7 @@ function layout(){
 const ro=new ResizeObserver(()=>{if(!covered)layout()});ro.observe(con);ro.observe($('tv'));
 /* Opened from the Home Screen, iOS leaves the page one status bar too short after a turn, and draws nothing in the strip below it. Only iOS can put that right, so prompt it until it does */
 const vpMeta=document.querySelector('meta[name=viewport]'),vpText=vpMeta.content;
-const VERSION='Dec 31 d';
+const VERSION='Dec 31 e';
 /* What the page is really laid out in, against every clue to the true height: iOS may report the right window size while still laying the page out short */
 const ruler=document.createElement('div'),tallest=document.createElement('div');for(const [e,css] of [[ruler,'inset:0'],[tallest,'top:0;left:0;width:1px;height:100vh;height:100lvh']]){e.style.cssText='position:fixed;visibility:hidden;pointer-events:none;'+css;document.body.append(e)}
 const homeApp=()=>navigator.maxTouchPoints>1&&(navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches),seen={};
